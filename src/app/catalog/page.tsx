@@ -1,18 +1,19 @@
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import Image from 'next/image'
-import productList from '@/data/products.json'
+import { getProducts } from '@/lib/db'
 import { company } from '@/data/company'
 import { Badge } from '@/components/ui/badge'
 import Link from 'next/link'
-import { Product } from '@/types/product'
 import { Header } from '@/components/ui/header/header'
 import Footer from '@/components/ui/footer/footer'
 
-// Type assertion for the imported JSON
-const typedProductList = productList as Product[]
+// Rendered per request, but product data comes from a cache that is cleared whenever the admin saves.
+export const dynamic = 'force-dynamic'
 
-export default function CatalogPage() {
+export default async function CatalogPage() {
+  const products = await getProducts()
+
   return (
     <>
       <Header />
@@ -23,7 +24,7 @@ export default function CatalogPage() {
         </div>
 
         <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8'>
-          {typedProductList.map((product) => (
+          {products.map((product) => (
             <Card
               key={product.id}
               className='hover:shadow-lg transition-shadow'>
@@ -45,7 +46,7 @@ export default function CatalogPage() {
                 <p className='text-muted-foreground mb-4'>{product.description}</p>
 
                 <div className='space-y-2 mb-4'>
-                  {product.weight && (
+                  {product.weight && product.weight.length > 0 && (
                     <div className='text-sm'>
                       <span className='font-medium'>Gramaturas: </span>
                       {product.weight.join(', ')}

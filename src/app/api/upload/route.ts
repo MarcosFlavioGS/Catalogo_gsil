@@ -1,42 +1,28 @@
 import { NextResponse } from 'next/server'
-import fs from 'fs'
-import path from 'path'
+import { handleUpload, type HandleUploadBody } from '@vercel/blob/client'
+import { isAdmin } from '@/lib/session'
 
+// Issues short-lived tokens so the browser uploads images straight to Vercel Blob.
+// Uploading directly (instead of through this function) avoids Vercel's 4.5 MB request body limit,
+// so full-size phone photos work.
 export async function POST(request: Request) {
   try {
-    const formData = await request.formData()
-    const file = formData.get('file') as File
-
-    if (!file) {
-      return NextResponse.json({ error: 'No file uploaded' }, { status: 400 })
-    }
-
-    // Create a unique filename
-    const timestamp = Date.now()
-    const originalName = file.name
-    const fileName = `${timestamp}-${originalName}`
-
-    // Convert the file to a buffer
-    const bytes = await file.arrayBuffer()
-    const buffer = Buffer.from(bytes)
-
-    // Ensure the products directory exists
-    const productsDir = path.join(process.cwd(), 'public/products')
-    if (!fs.existsSync(productsDir)) {
-      fs.mkdirSync(productsDir, { recursive: true })
-    }
-
-    // Write the file to the products directory
-    const filePath = path.join(productsDir, fileName)
-    fs.writeFileSync(filePath, buffer)
-
-    // Return the URL path to the uploaded file
-    return NextResponse.json({
-      success: true,
-      url: `/products/${fileName}`
+    const body = (await request.json()) as HandleUploadBody
+    const result = await handleUpload({
+      body,
+      request,
+      onBeforeGenerateToken: async () => {
+        if (!(await isAdmin())) throw new Error('Não autorizado')
+        return {
+          allowedContentTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'],
+          maximumSizeInBytes: 20 * 1024 * 1024,
+          addRandomSuffix: true
+        }
+      }
     })
+    return NextResponse.json(result)
   } catch (error) {
-    console.error('Error uploading file:', error)
-    return NextResponse.json({ error: 'Failed to upload file' }, { status: 500 })
+    const message = error instanceof Error ? error.message : 'Falha no upload'
+    return NextResponse.json({ error: message }, { status: message === 'Não autorizado' ? 401 : 400 })
   }
 }

@@ -1,7 +1,10 @@
-import type { NextConfig } from "next";
+import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
-  /* config options here */
-};
+  images: {
+    // Product images uploaded by the admin are stored in Vercel Blob
+    remotePatterns: [{ protocol: 'https', hostname: '*.public.blob.vercel-storage.com' }]
+  }
+}
 
-export default nextConfig;
+export default nextConfig
