@@ -1,4 +1,5 @@
 import { ProductCart } from '@/types/product'
+import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 
@@ -66,3 +67,13 @@ const useCartStore = create<Cart>()(
 )
 
 export default useCartStore
+
+/** False until the saved cart has been loaded from localStorage (avoids flashing "carrinho vazio"). */
+export function useCartHydrated(): boolean {
+  const [hydrated, setHydrated] = useState(false)
+  useEffect(() => {
+    if (useCartStore.persist.hasHydrated()) setHydrated(true)
+    return useCartStore.persist.onFinishHydration(() => setHydrated(true))
+  }, [])
+  return hydrated
+}

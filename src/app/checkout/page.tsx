@@ -4,7 +4,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useState } from 'react'
 import { ArrowLeft, CheckCircle2, ShoppingCart } from 'lucide-react'
-import useCartStore, { cartLineKey } from '@/app/store'
+import useCartStore, { useCartHydrated, cartLineKey } from '@/app/store'
 import { SiteShell } from '@/components/site-shell'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -30,6 +30,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
 
 export default function CheckoutPage() {
   const { items, clear } = useCartStore()
+  const hydrated = useCartHydrated()
   const settings = useSettings()
   const [form, setForm] = useState({
     name: '',
@@ -138,6 +139,18 @@ export default function CheckoutPage() {
               <Link href='/'>Voltar ao catálogo</Link>
             </Button>
           </div>
+        </div>
+      </SiteShell>
+    )
+  }
+
+  if (!hydrated) {
+    return (
+      <SiteShell>
+        <div
+          className='container mx-auto px-4 py-24 text-center text-muted-foreground'
+          aria-busy='true'>
+          Carregando…
         </div>
       </SiteShell>
     )

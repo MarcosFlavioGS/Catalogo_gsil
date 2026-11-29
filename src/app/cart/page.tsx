@@ -4,7 +4,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowLeft, ArrowRight, ShoppingCart, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import useCartStore, { cartLineKey } from '@/app/store'
+import useCartStore, { useCartHydrated, cartLineKey } from '@/app/store'
 import { SiteShell } from '@/components/site-shell'
 import { Button } from '@/components/ui/button'
 import { QuantityStepper } from '@/components/quantity-stepper'
@@ -13,6 +13,19 @@ import { cartTotal } from '@/lib/whatsapp'
 
 export default function CartPage() {
   const { items, itemCount, removeItem, updateQuantity } = useCartStore()
+  const hydrated = useCartHydrated()
+
+  if (!hydrated) {
+    return (
+      <SiteShell>
+        <div
+          className='container mx-auto px-4 py-24 text-center text-muted-foreground'
+          aria-busy='true'>
+          Carregando…
+        </div>
+      </SiteShell>
+    )
+  }
 
   if (items.length === 0) {
     return (
