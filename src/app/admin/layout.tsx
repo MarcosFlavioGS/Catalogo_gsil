@@ -32,6 +32,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             asChild
             size='default'
             variant='outline'>
+            <Link href='/admin/settings'>Textos do site</Link>
+          </Button>
+          <Button
+            asChild
+            size='default'
+            variant='outline'>
             <Link href='/'>Ver site</Link>
           </Button>
           <form action={logout}>
