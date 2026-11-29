@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { ShoppingCart } from 'lucide-react'
-import { company } from '@/data/company'
+import { useSettings } from '@/components/settings-provider'
 import { useState } from 'react'
 import { Menu, X } from 'lucide-react'
 import useCartStore from '@/app/store'
@@ -11,6 +11,7 @@ import useCartStore from '@/app/store'
 export function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const cartCount = useCartStore((state) => state.itemCount)
+  const settings = useSettings()
 
   return (
     <header className='bg-white shadow-sm'>
@@ -23,7 +24,7 @@ export function Header() {
               href='/'
               className='flex items-center gap-2'>
               <span className={`${isMenuOpen ? 'text-1xl' : 'text-2xl'} font-bold text-primary `}>
-                {company.name}
+                {settings.companyName}
               </span>
             </Link>
 
@@ -60,16 +61,18 @@ export function Header() {
           {/* External Link and Cart */}
           <div className='md:flex items-center gap-4'>
             {/* External Link */}
-            <Button
-              asChild
-              variant='default'>
-              <Link
-                href={company.webSite}
-                target='_blank'
-                rel='noopener noreferrer'>
-                Acesse nossa Loja Virtual
-              </Link>
-            </Button>
+            {settings.storeUrl && (
+              <Button
+                asChild
+                variant='default'>
+                <Link
+                  href={settings.storeUrl}
+                  target='_blank'
+                  rel='noopener noreferrer'>
+                  Acesse nossa Loja Virtual
+                </Link>
+              </Button>
+            )}
 
             {/* Shopping Cart (Optional) */}
             <Button

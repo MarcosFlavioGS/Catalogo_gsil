@@ -2,7 +2,7 @@ import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import Image from 'next/image'
 import { getProducts } from '@/lib/db'
-import { company } from '@/data/company'
+import { getSettings } from '@/lib/settings'
 import { Badge } from '@/components/ui/badge'
 import Link from 'next/link'
 import { Header } from '@/components/ui/header/header'
@@ -12,15 +12,15 @@ import Footer from '@/components/ui/footer/footer'
 export const dynamic = 'force-dynamic'
 
 export default async function CatalogPage() {
-  const products = await getProducts()
+  const [products, settings] = await Promise.all([getProducts(), getSettings()])
 
   return (
     <>
       <Header />
       <div className='container mx-auto px-4 py-8'>
         <div className='text-center mb-12'>
-          <h1 className='text-4xl font-bold mb-4'>Catálogo de Produtos {company.name}</h1>
-          <p className='text-muted-foreground'>Papéis de Alta Qualidade para Todas as Necessidades</p>
+          <h1 className='text-4xl font-bold mb-4'>{settings.catalogTitle}</h1>
+          <p className='text-muted-foreground'>{settings.catalogSubtitle}</p>
         </div>
 
         <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8'>

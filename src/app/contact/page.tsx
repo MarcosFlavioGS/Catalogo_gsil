@@ -8,21 +8,20 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { useState } from 'react'
 
-import { company } from '@/data/company'
+import { useSettings } from '@/components/settings-provider'
+import { whatsappLink } from '@/lib/whatsapp'
 
 export default function ContactPage() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [message, setMessage] = useState('')
+  const settings = useSettings()
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
 
-    const whatsappMessage = `Nome: ${name}%0AEmail: ${email}%0AMensagem: ${message}`
-    const whatsappUrl = `https://wa.me/${company.phone}?text=${whatsappMessage}`
-
-    // Redirect to WhatsApp
-    window.open(whatsappUrl, '_blank')
+    const text = `Nome: ${name}\nE-mail: ${email}\n\n${message}`
+    window.open(whatsappLink(settings.whatsappPhone, text), '_blank')
   }
 
   return (
@@ -30,12 +29,13 @@ export default function ContactPage() {
       <Header />
 
       <div className='container mx-auto px-4 py-8'>
-        <h1 className='text-3xl font-bold mb-6'>Contact Us</h1>
+        <h1 className='text-3xl font-bold mb-2'>Contato</h1>
+        <p className='text-muted-foreground mb-6'>{settings.contactIntro}</p>
         <form
           onSubmit={handleSubmit}
           className='space-y-4'>
           <div>
-            <Label htmlFor='name'>Name</Label>
+            <Label htmlFor='name'>Nome</Label>
             <Input
               id='name'
               type='text'
@@ -45,7 +45,7 @@ export default function ContactPage() {
             />
           </div>
           <div>
-            <Label htmlFor='email'>Email</Label>
+            <Label htmlFor='email'>E-mail</Label>
             <Input
               id='email'
               type='email'
@@ -55,7 +55,7 @@ export default function ContactPage() {
             />
           </div>
           <div>
-            <Label htmlFor='message'>Message</Label>
+            <Label htmlFor='message'>Mensagem</Label>
             <Textarea
               id='message'
               value={message}
@@ -63,7 +63,7 @@ export default function ContactPage() {
               required
             />
           </div>
-          <Button type='submit'>Send via WhatsApp</Button>
+          <Button type='submit'>Enviar pelo WhatsApp</Button>
         </form>
       </div>
 

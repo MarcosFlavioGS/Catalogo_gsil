@@ -8,7 +8,9 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useState } from 'react'
 import useCartStore from '@/app/store'
-import { company } from '@/data/company'
+import { useSettings } from '@/components/settings-provider'
+import { buildOrderMessage, cartTotal, whatsappLink } from '@/lib/whatsapp'
+import { formatPrice } from '@/lib/format'
 import { toast } from 'sonner'
 
 export default function CheckoutPage() {
@@ -16,31 +18,15 @@ export default function CheckoutPage() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const settings = useSettings()
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     setIsSubmitting(true)
 
-    // Generate the message with cart items
-    let message = `Olá! Meu nome é ${name} e estou interessado nos seguintes produtos:\n\n`
-    
-    items.forEach((item, index) => {
-      message += `${index + 1}. ${item.name}\n`
-      message += `   - Preço: R$ ${item.price.toFixed(2)}\n`
-      if (item.size) message += `   - Tamanho: ${item.size}\n`
-      if (item.weight) message += `   - Gramatura: ${item.weight}\n`
-      if (item.length) message += `   - Metragem: ${item.length}\n\n`
-    })
-    
-    message += `\nMeu email para contato: ${email}\n\n`
-    message += `Agradeço a atenção!`
+    const message = buildOrderMessage(items, { name, email }, settings)
+    window.open(whatsappLink(settings.whatsappPhone, message), '_blank')
 
-    // Encode the message for WhatsApp URL
-    const encodedMessage = encodeURIComponent(message)
-    
-    // Open WhatsApp with the message
-    window.open(`https://wa.me/${company.phone}?text=${encodedMessage}`, '_blank')
-    
     setIsSubmitting(false)
     toast.success('Redirecionando para o WhatsApp...')
   }
@@ -52,10 +38,12 @@ export default function CheckoutPage() {
       <div className='container mx-auto px-4 py-12'>
         <div className='max-w-2xl mx-auto'>
           <h1 className='text-3xl font-bold mb-6 text-center'>Finalizar Compra</h1>
-          
+
           <Card>
             <CardContent className='p-6'>
-              <form onSubmit={handleSubmit} className='space-y-6'>
+              <form
+                onSubmit={handleSubmit}
+                className='space-y-6'>
                 <div className='space-y-2'>
                   <Label htmlFor='name'>Nome</Label>
                   <Input
@@ -66,7 +54,7 @@ export default function CheckoutPage() {
                     required
                   />
                 </div>
-                
+
                 <div className='space-y-2'>
                   <Label htmlFor='email'>Email</Label>
                   <Input
@@ -78,17 +66,16 @@ export default function CheckoutPage() {
                     required
                   />
                 </div>
-                
+
                 <div className='pt-4'>
-                  <Button 
-                    type='submit' 
+                  <Button
+                    type='submit'
                     className='w-full'
-                    disabled={isSubmitting || items.length === 0}
-                  >
+                    disabled={isSubmitting || items.length === 0}>
                     {isSubmitting ? 'Processando...' : 'Enviar Pedido via WhatsApp'}
                   </Button>
                 </div>
-                
+
                 {items.length === 0 && (
                   <p className='text-center text-red-500 mt-2'>
                     Seu carrinho está vazio. Adicione produtos antes de finalizar a compra.
@@ -97,7 +84,7 @@ export default function CheckoutPage() {
               </form>
             </CardContent>
           </Card>
-          
+
           <div className='mt-8'>
             <h2 className='text-xl font-semibold mb-4'>Resumo do Pedido</h2>
             <Card>
@@ -107,19 +94,27 @@ export default function CheckoutPage() {
                 ) : (
                   <div className='space-y-4'>
                     {items.map((item) => (
-                      <div key={item.id} className='flex justify-between items-start border-b pb-2'>
+                      <div
+                        key={`${item.id}-${item.size}-${item.weight}-${item.length}`}
+                        className='flex justify-between items-start border-b pb-2'>
                         <div>
                           <h3 className='font-medium'>{item.name}</h3>
                           {item.size && <p className='text-sm text-muted-foreground'>Tamanho: {item.size}</p>}
-                          {item.weight && <p className='text-sm text-muted-foreground'>Gramatura: {item.weight}</p>}
-                          {item.length && <p className='text-sm text-muted-foreground'>Metragem: {item.length}</p>}
+                          {item.weight && (
+                            <p className='text-sm text-muted-foreground'>Gramatura: {item.weight}</p>
+                          )}
+                          {item.length && (
+                            <p className='text-sm text-muted-foreground'>Metragem: {item.length}</p>
+                          )}
                         </div>
-                        <p className='font-medium'>R$ {item.price.toFixed(2)}</p>
+                        <p className='font-medium'>
+                          {item.quantity} × {formatPrice(item.price)}
+                        </p>
                       </div>
                     ))}
                     <div className='flex justify-between items-center pt-2 font-bold'>
                       <span>Total</span>
-                      <span>R$ {items.reduce((total, item) => total + item.price, 0).toFixed(2)}</span>
+                      <span>{formatPrice(cartTotal(items))}</span>
                     </div>
                   </div>
                 )}

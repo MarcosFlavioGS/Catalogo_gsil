@@ -1,4 +1,4 @@
-// Creates the products table and imports the initial catalog (scripts/seed-products.json).
+// Creates the products and site_settings tables and imports the initial catalog (scripts/seed-products.json).
 // Safe to run more than once: existing products are left untouched.
 //
 // Usage: npm run db:setup   (reads DATABASE_URL from .env.local)
@@ -29,6 +29,15 @@ await sql`
   )
 `
 console.log('Tabela "products" pronta.')
+
+await sql`
+  CREATE TABLE IF NOT EXISTS site_settings (
+    id         text PRIMARY KEY,
+    data       jsonb NOT NULL DEFAULT '{}',
+    updated_at timestamptz NOT NULL DEFAULT now()
+  )
+`
+console.log('Tabela "site_settings" pronta.')
 
 const seed = JSON.parse(await readFile(new URL('./seed-products.json', import.meta.url), 'utf8'))
 let inserted = 0
