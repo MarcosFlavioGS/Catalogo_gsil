@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
 import './globals.css'
 import { Toaster } from 'sonner'
@@ -15,18 +15,28 @@ const geistMono = Geist_Mono({
   subsets: ['latin']
 })
 
-export const metadata: Metadata = {
-  title: 'Catalogo',
-  description: 'Catalogo de produtos GSil Papeis',
-  icons: {
-    icon: '/logo.svg',
-    shortcut: '/logo.svg',
-    apple: '/logo.svg',
-    other: {
-      rel: 'apple-touch-icon-precomposed',
-      url: '/logo.svg'
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getSettings()
+  return {
+    title: {
+      default: `${settings.catalogTitle} | ${settings.companyName}`,
+      template: `%s | ${settings.companyName}`
+    },
+    description: settings.catalogSubtitle,
+    icons: {
+      icon: '/logo.svg',
+      shortcut: '/logo.svg',
+      apple: '/logo.svg',
+      other: {
+        rel: 'apple-touch-icon-precomposed',
+        url: '/logo.svg'
+      }
     }
   }
+}
+
+export const viewport: Viewport = {
+  themeColor: '#122023'
 }
 
 // Every page shows admin-editable texts, so render per request (data itself is cached).

@@ -1,167 +1,187 @@
 'use client'
 
-import { Header } from '@/components/ui/header/header'
-import Footer from '@/components/ui/footer/footer'
-import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
 import Image from 'next/image'
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
-import useCartStore from '@/app/store'
-import { Trash2, Minus, Plus } from 'lucide-react'
-import { ProductCart } from '@/types/product'
+import { ArrowLeft, ArrowRight, ShoppingCart, Trash2 } from 'lucide-react'
+import { toast } from 'sonner'
+import useCartStore, { cartLineKey } from '@/app/store'
+import { SiteShell } from '@/components/site-shell'
+import { Button } from '@/components/ui/button'
+import { QuantityStepper } from '@/components/quantity-stepper'
+import { formatPrice } from '@/lib/format'
+import { cartTotal } from '@/lib/whatsapp'
 
 export default function CartPage() {
-  const { items, removeItem, updateQuantity } = useCartStore()
-  const [cartProducts, setCartProducts] = useState<ProductCart[]>([])
+  const { items, itemCount, removeItem, updateQuantity } = useCartStore()
 
-  useEffect(() => {
-    setCartProducts(items)
-  }, [items])
-
-  const handleRemoveItem = (productId: string) => {
-    removeItem(productId)
-  }
-
-  const handleUpdateQuantity = (productId: string, newQuantity: number) => {
-    if (newQuantity < 1) return
-    updateQuantity(productId, newQuantity)
-  }
-
-  const calculateItemTotal = (item: ProductCart) => {
-    return item.price * item.quantity
-  }
-
-  const calculateCartTotal = () => {
-    return cartProducts.reduce((total, item) => total + calculateItemTotal(item), 0)
+  if (items.length === 0) {
+    return (
+      <SiteShell>
+        <div className='container mx-auto px-4 py-16 sm:py-24'>
+          <div className='mx-auto flex max-w-md flex-col items-center text-center'>
+            <span className='flex h-16 w-16 items-center justify-center rounded-full bg-accent text-primary'>
+              <ShoppingCart
+                className='h-7 w-7'
+                aria-hidden='true'
+              />
+            </span>
+            <h1 className='mt-6 text-2xl font-bold sm:text-3xl'>Seu carrinho está vazio</h1>
+            <p className='mt-2 text-muted-foreground'>
+              Explore o catálogo, escolha as opções de cada produto e adicione ao carrinho para montar seu
+              pedido.
+            </p>
+            <Button
+              asChild
+              size='lg'
+              className='mt-8'>
+              <Link href='/'>Ver catálogo</Link>
+            </Button>
+          </div>
+        </div>
+      </SiteShell>
+    )
   }
 
   return (
-    <div className='bg-white'>
-      <Header />
-
-      <div className='container mx-auto px-4 py-8'>
-        <h1 className='text-3xl font-bold mb-6'>Seu Carrinho</h1>
-
-        {cartProducts.length === 0 ? (
-          <div className='text-center py-12'>
-            <h2 className='text-xl font-medium mb-4'>Seu carrinho está vazio</h2>
-            <p className='text-muted-foreground mb-6'>
-              Adicione produtos ao seu carrinho para continuar comprando.
+    <SiteShell whatsappFab={false}>
+      <div className='container mx-auto px-4 py-8 sm:py-12'>
+        <div className='mb-8 flex flex-wrap items-end justify-between gap-3'>
+          <div>
+            <h1 className='text-3xl font-bold sm:text-4xl'>Carrinho</h1>
+            <p className='mt-1 text-muted-foreground'>
+              {itemCount === 1 ? '1 unidade' : `${itemCount} unidades`} em{' '}
+              {items.length === 1 ? '1 item' : `${items.length} itens`}
             </p>
-            <Button asChild>
-              <Link href='/'>Ver Catálogo</Link>
-            </Button>
           </div>
-        ) : (
-          <div className='space-y-6'>
-            {cartProducts.map((product) => (
-              <Card
-                key={product.id}
-                className='p-4'>
-                <div className='flex flex-col md:flex-row gap-4 items-center'>
-                  <div className='relative h-32 w-32 flex-shrink-0'>
+          <Link
+            href='/'
+            className='inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-primary hover:underline'>
+            <ArrowLeft
+              className='h-4 w-4'
+              aria-hidden='true'
+            />
+            Continuar comprando
+          </Link>
+        </div>
+
+        <div className='grid gap-8 lg:grid-cols-[1fr_360px]'>
+          <ul className='space-y-4'>
+            {items.map((item) => {
+              const key = cartLineKey(item)
+              const options = [
+                item.size && { label: 'Tamanho', value: item.size },
+                item.weight && { label: 'Gramatura', value: item.weight },
+                item.length && { label: 'Metragem', value: item.length }
+              ].filter(Boolean) as { label: string; value: string }[]
+
+              return (
+                <li
+                  key={key}
+                  className='flex gap-4 rounded-xl border bg-card p-4 shadow-sm sm:p-5'>
+                  <Link
+                    href={`/products/${item.id}`}
+                    className='relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border bg-white sm:h-28 sm:w-28'>
                     <Image
-                      src={product.imageUrl}
-                      alt={product.name}
+                      src={item.imageUrl}
+                      alt={item.name}
                       fill
-                      className='object-contain rounded-md'
+                      sizes='112px'
+                      className='object-contain p-1.5'
                     />
-                  </div>
-                  <div className='flex-grow'>
-                    <div className='flex justify-between items-start'>
-                      <div>
-                        <h3 className='text-xl font-semibold'>{product.name}</h3>
-                        <Badge
-                          variant='outline'
-                          className='mt-1'>
-                          {product.category}
-                        </Badge>
+                  </Link>
+
+                  <div className='flex min-w-0 flex-1 flex-col gap-3'>
+                    <div className='flex items-start justify-between gap-2'>
+                      <div className='min-w-0'>
+                        <h2 className='font-semibold leading-snug sm:text-lg'>
+                          <Link
+                            href={`/products/${item.id}`}
+                            className='rounded hover:underline'>
+                            {item.name}
+                          </Link>
+                        </h2>
+                        {options.length > 0 && (
+                          <dl className='mt-1.5 flex flex-wrap gap-1.5'>
+                            {options.map((o) => (
+                              <div
+                                key={o.label}
+                                className='inline-flex gap-1 rounded-md bg-secondary px-2 py-0.5 text-xs'>
+                                <dt className='text-muted-foreground'>{o.label}:</dt>
+                                <dd className='font-medium'>{o.value}</dd>
+                              </div>
+                            ))}
+                          </dl>
+                        )}
                       </div>
                       <Button
                         variant='ghost'
                         size='icon'
-                        onClick={() => handleRemoveItem(product.id)}
-                        className='text-red-500 hover:text-red-700 hover:bg-red-50'>
-                        <Trash2 className='h-5 w-5' />
+                        aria-label={`Remover ${item.name} do carrinho`}
+                        onClick={() => {
+                          removeItem(key)
+                          toast(`${item.name} removido do carrinho`)
+                        }}
+                        className='-mr-2 -mt-2 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive'>
+                        <Trash2 aria-hidden='true' />
                       </Button>
                     </div>
-                    <p className='text-muted-foreground mt-2'>{product.description}</p>
-                    <div className='mt-2'>
-                      <span className='font-medium'>Preço: R$ {product.price.toFixed(2)}</span>
-                    </div>
-                    {product.size && (
-                      <div className='mt-2'>
-                        <span className='text-sm font-medium'>Tamanho: </span>
-                        <span className='text-sm text-muted-foreground'>{product.size}</span>
-                      </div>
-                    )}
-                    {product.weight && (
-                      <div className='mt-1'>
-                        <span className='text-sm font-medium'>Gramatura: </span>
-                        <span className='text-sm text-muted-foreground'>{product.weight}</span>
-                      </div>
-                    )}
-                    {product.length && (
-                      <div className='mt-1'>
-                        <span className='text-sm font-medium'>Metragem: </span>
-                        <span className='text-sm text-muted-foreground'>{product.length}</span>
-                      </div>
-                    )}
-                    <div className='mt-4 flex items-center gap-4'>
-                      <div className='flex items-center gap-2'>
-                        <Button
-                          variant='outline'
-                          size='icon'
-                          onClick={() => handleUpdateQuantity(product.id, product.quantity - 1)}
-                          className='h-8 w-8'>
-                          <Minus className='h-4 w-4' />
-                        </Button>
-                        <span className='w-8 text-center'>{product.quantity}</span>
-                        <Button
-                          variant='outline'
-                          size='icon'
-                          onClick={() => handleUpdateQuantity(product.id, product.quantity + 1)}
-                          className='h-8 w-8'>
-                          <Plus className='h-4 w-4' />
-                        </Button>
-                      </div>
-                      <div className='ml-auto'>
-                        <span className='font-medium'>
-                          Subtotal: R$ {calculateItemTotal(product).toFixed(2)}
-                        </span>
+
+                    <div className='mt-auto flex flex-wrap items-end justify-between gap-3'>
+                      <QuantityStepper
+                        size='sm'
+                        value={item.quantity}
+                        onChange={(q) => updateQuantity(key, q)}
+                        label={`Quantidade de ${item.name}`}
+                      />
+                      <div className='text-right'>
+                        <p className='text-xs text-muted-foreground'>
+                          {item.quantity} × {formatPrice(item.price)}
+                        </p>
+                        <p className='font-bold tabular-nums'>{formatPrice(item.price * item.quantity)}</p>
                       </div>
                     </div>
                   </div>
+                </li>
+              )
+            })}
+          </ul>
+
+          <aside className='lg:sticky lg:top-24 lg:self-start'>
+            <div className='rounded-xl border bg-card p-5 shadow-sm sm:p-6'>
+              <h2 className='text-lg font-semibold'>Resumo</h2>
+              <dl className='mt-4 space-y-2 text-sm'>
+                <div className='flex justify-between'>
+                  <dt className='text-muted-foreground'>Itens</dt>
+                  <dd className='tabular-nums'>{items.length}</dd>
                 </div>
-              </Card>
-            ))}
-
-            <div className='flex flex-col md:flex-row justify-between items-center mt-8 gap-4'>
-              <div className='text-lg'>
-                <span className='font-medium'>
-                  Total de itens: {cartProducts.reduce((total, item) => total + item.quantity, 0)}
-                </span>
-                <br />
-                <span className='font-bold'>Total: R$ {calculateCartTotal().toFixed(2)}</span>
-              </div>
-              <div className='flex gap-4'>
-                <Button
-                  variant='outline'
-                  asChild>
-                  <Link href='/'>Continuar Comprando</Link>
-                </Button>
-                <Button asChild>
-                  <Link href='/checkout'>Pedir via whatsapp</Link>
-                </Button>
-              </div>
+                <div className='flex justify-between'>
+                  <dt className='text-muted-foreground'>Unidades</dt>
+                  <dd className='tabular-nums'>{itemCount}</dd>
+                </div>
+                <div className='flex items-baseline justify-between border-t pt-3'>
+                  <dt className='font-semibold'>Total estimado</dt>
+                  <dd className='text-2xl font-bold tabular-nums text-primary'>
+                    {formatPrice(cartTotal(items))}
+                  </dd>
+                </div>
+              </dl>
+              <p className='mt-3 text-xs leading-relaxed text-muted-foreground'>
+                Não há pagamento pelo site. Você envia o pedido pelo WhatsApp e nossa equipe confirma valores
+                e condições.
+              </p>
+              <Button
+                asChild
+                size='lg'
+                className='mt-5 w-full'>
+                <Link href='/checkout'>
+                  Finalizar pedido
+                  <ArrowRight aria-hidden='true' />
+                </Link>
+              </Button>
             </div>
-          </div>
-        )}
+          </aside>
+        </div>
       </div>
-
-      <Footer />
-    </div>
+    </SiteShell>
   )
 }

@@ -40,6 +40,18 @@ export default {
           DEFAULT: 'hsl(var(--destructive))',
           foreground: 'hsl(var(--destructive-foreground))'
         },
+        kraft: {
+          DEFAULT: 'hsl(var(--kraft))',
+          foreground: 'hsl(var(--kraft-foreground))'
+        },
+        ink: {
+          DEFAULT: 'hsl(var(--ink))',
+          foreground: 'hsl(var(--ink-foreground))'
+        },
+        whatsapp: {
+          DEFAULT: 'hsl(var(--whatsapp))',
+          foreground: 'hsl(var(--whatsapp-foreground))'
+        },
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',
@@ -51,17 +63,20 @@ export default {
           '5': 'hsl(var(--chart-5))'
         }
       },
+      fontFamily: {
+        sans: ['var(--font-geist-sans)', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        mono: ['var(--font-geist-mono)', 'ui-monospace', 'monospace']
+      },
       borderRadius: {
         lg: 'var(--radius)',
         md: 'calc(var(--radius) - 2px)',
         sm: 'calc(var(--radius) - 4px)'
       }
     },
-    theme: {
-      container: {
-        center: true,
-        padding: '2rem'
-      }
+    container: {
+      center: true,
+      padding: '1rem',
+      screens: { '2xl': '1280px' }
     }
   },
   plugins: [require('tailwindcss-animate')]
