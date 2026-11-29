@@ -1,73 +1,123 @@
-'use client'
-
-import { Header } from '@/components/ui/header/header'
-import Footer from '@/components/ui/footer/footer'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
-import { useState } from 'react'
-
-import { useSettings } from '@/components/settings-provider'
+import type { Metadata } from 'next'
+import { ExternalLink, Mail, MapPin } from 'lucide-react'
+import { SiteShell } from '@/components/site-shell'
+import { WhatsAppIcon } from '@/components/whatsapp'
+import { getSettings } from '@/lib/settings'
 import { whatsappLink } from '@/lib/whatsapp'
+import { formatPhoneDisplay } from '@/lib/phone'
+import { ContactForm } from './contact-form'
 
-export default function ContactPage() {
-  const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
-  const [message, setMessage] = useState('')
-  const settings = useSettings()
+export const metadata: Metadata = { title: 'Contato' }
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
+export default async function ContactPage() {
+  const settings = await getSettings()
 
-    const text = `Nome: ${name}\nE-mail: ${email}\n\n${message}`
-    window.open(whatsappLink(settings.whatsappPhone, text), '_blank')
-  }
+  const channelClass =
+    'group flex items-start gap-4 rounded-xl border bg-card p-4 shadow-sm transition-colors hover:border-primary/40 hover:bg-accent/40'
 
   return (
-    <div>
-      <Header />
+    <SiteShell whatsappFab={false}>
+      <section className='bg-paper border-b'>
+        <div className='container mx-auto px-4 py-12 sm:py-16'>
+          <p className='mb-3 inline-flex items-center gap-2 text-sm font-semibold text-primary'>
+            <span
+              className='h-px w-8 bg-kraft'
+              aria-hidden='true'
+            />
+            {settings.companyName}
+          </p>
+          <h1 className='text-4xl font-bold sm:text-5xl'>Contato</h1>
+          {settings.contactIntro && (
+            <p className='mt-4 max-w-2xl whitespace-pre-line text-lg leading-relaxed text-muted-foreground'>
+              {settings.contactIntro}
+            </p>
+          )}
+        </div>
+      </section>
 
-      <div className='container mx-auto px-4 py-8'>
-        <h1 className='text-3xl font-bold mb-2'>Contato</h1>
-        <p className='text-muted-foreground mb-6'>{settings.contactIntro}</p>
-        <form
-          onSubmit={handleSubmit}
-          className='space-y-4'>
-          <div>
-            <Label htmlFor='name'>Nome</Label>
-            <Input
-              id='name'
-              type='text'
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-            />
-          </div>
-          <div>
-            <Label htmlFor='email'>E-mail</Label>
-            <Input
-              id='email'
-              type='email'
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-          </div>
-          <div>
-            <Label htmlFor='message'>Mensagem</Label>
-            <Textarea
-              id='message'
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              required
-            />
-          </div>
-          <Button type='submit'>Enviar pelo WhatsApp</Button>
-        </form>
-      </div>
+      <section className='container mx-auto px-4 py-10 sm:py-14'>
+        <div className='grid gap-8 lg:grid-cols-[1fr_1.4fr]'>
+          <div className='space-y-3'>
+            <h2 className='mb-1 text-lg font-semibold'>Canais de atendimento</h2>
 
-      <Footer />
-    </div>
+            {settings.whatsappPhone && (
+              <a
+                href={whatsappLink(settings.whatsappPhone)}
+                target='_blank'
+                rel='noopener noreferrer'
+                className={channelClass}>
+                <span className='flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-whatsapp text-whatsapp-foreground'>
+                  <WhatsAppIcon />
+                </span>
+                <span>
+                  <span className='block text-sm text-muted-foreground'>WhatsApp</span>
+                  <span className='block font-semibold'>{formatPhoneDisplay(settings.whatsappPhone)}</span>
+                  <span className='mt-0.5 block text-sm font-medium text-primary group-hover:underline'>
+                    Iniciar conversa
+                  </span>
+                </span>
+              </a>
+            )}
+
+            {settings.email && (
+              <a
+                href={`mailto:${settings.email}`}
+                className={channelClass}>
+                <span className='flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-accent text-primary'>
+                  <Mail
+                    className='h-5 w-5'
+                    aria-hidden='true'
+                  />
+                </span>
+                <span className='min-w-0'>
+                  <span className='block text-sm text-muted-foreground'>E-mail</span>
+                  <span className='block break-all font-semibold'>{settings.email}</span>
+                </span>
+              </a>
+            )}
+
+            {settings.address && (
+              <div className='flex items-start gap-4 rounded-xl border bg-card p-4 shadow-sm'>
+                <span className='flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-accent text-primary'>
+                  <MapPin
+                    className='h-5 w-5'
+                    aria-hidden='true'
+                  />
+                </span>
+                <span>
+                  <span className='block text-sm text-muted-foreground'>Endereço</span>
+                  <address className='whitespace-pre-line font-semibold not-italic'>
+                    {settings.address}
+                  </address>
+                </span>
+              </div>
+            )}
+
+            {settings.storeUrl && (
+              <a
+                href={settings.storeUrl}
+                target='_blank'
+                rel='noopener noreferrer'
+                className={channelClass}>
+                <span className='flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-accent text-primary'>
+                  <ExternalLink
+                    className='h-5 w-5'
+                    aria-hidden='true'
+                  />
+                </span>
+                <span className='min-w-0'>
+                  <span className='block text-sm text-muted-foreground'>Loja virtual</span>
+                  <span className='block break-all font-semibold'>
+                    {settings.storeUrl.replace(/^https?:\/\//, '')}
+                  </span>
+                </span>
+              </a>
+            )}
+          </div>
+
+          <ContactForm />
+        </div>
+      </section>
+    </SiteShell>
   )
 }
