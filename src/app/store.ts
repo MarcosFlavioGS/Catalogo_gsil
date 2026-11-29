@@ -5,8 +5,19 @@ interface Cart {
   itemCount: number
   items: ProductCart[]
   addItem: (item: ProductCart) => void
-  removeItem: (itemId: string) => void
-  updateQuantity: (itemId: string, quantity: number) => void
+  /** `key` is the cart line key, see `cartLineKey()` */
+  removeItem: (key: string) => void
+  /** `key` is the cart line key, see `cartLineKey()` */
+  updateQuantity: (key: string, quantity: number) => void
+}
+
+/** The same product with different size/weight/length options is a separate cart line. */
+export function cartLineKey(item: Pick<ProductCart, 'id' | 'size' | 'weight' | 'length'>): string {
+  return [item.id, item.size ?? '', item.weight ?? '', item.length ?? ''].join('|')
+}
+
+function countItems(items: ProductCart[]): number {
+  return items.reduce((total, item) => total + item.quantity, 0)
 }
 
 const useCartStore = create<Cart>((set) => ({
@@ -14,38 +25,27 @@ const useCartStore = create<Cart>((set) => ({
   items: [],
   addItem: (item: ProductCart) =>
     set((state) => {
-      // Check if item already exists in cart
-      const existingItem = state.items.find((i) => i.id === item.id)
+      const key = cartLineKey(item)
+      const exists = state.items.some((i) => cartLineKey(i) === key)
 
-      if (existingItem) {
-        // If item exists, update quantity
-        return {
-          items: state.items.map((i) =>
-            i.id === item.id ? { ...i, quantity: i.quantity + item.quantity } : i
-          ),
-          itemCount: state.itemCount + item.quantity
-        }
-      }
+      const items = exists
+        ? state.items.map((i) =>
+            cartLineKey(i) === key ? { ...i, quantity: i.quantity + item.quantity } : i
+          )
+        : [...state.items, item]
 
-      // If item doesn't exist, add it
-      return {
-        items: [...state.items, item],
-        itemCount: state.itemCount + item.quantity
-      }
+      return { items, itemCount: countItems(items) }
     }),
-  removeItem: (itemId: string) =>
+  removeItem: (key: string) =>
     set((state) => {
-      const item = state.items.find((i) => i.id === itemId)
-      return {
-        items: state.items.filter((i) => i.id !== itemId),
-        itemCount: state.itemCount - (item?.quantity || 0)
-      }
+      const items = state.items.filter((i) => cartLineKey(i) !== key)
+      return { items, itemCount: countItems(items) }
     }),
-  updateQuantity: (itemId: string, quantity: number) =>
+  updateQuantity: (key: string, quantity: number) =>
     set((state) => {
-      const items = state.items.map((item) => (item.id === itemId ? { ...item, quantity } : item))
-      const itemCount = items.reduce((total, item) => total + item.quantity, 0)
-      return { items, itemCount }
+      if (quantity < 1) return state
+      const items = state.items.map((i) => (cartLineKey(i) === key ? { ...i, quantity } : i))
+      return { items, itemCount: countItems(items) }
     })
 }))
 
