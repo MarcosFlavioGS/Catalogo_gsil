@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from 'next/font/google'
 import './globals.css'
 import { Toaster } from 'sonner'
 import { SettingsProvider } from '@/components/settings-provider'
+import { CartHydrator } from '@/components/cart-hydrator'
 import { getSettings } from '@/lib/settings'
 
 const geistSans = Geist({
@@ -49,6 +50,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang='pt-BR'>
       <body className={`${geistSans.variable} ${geistMono.variable} font-sans`}>
         <SettingsProvider settings={settings}>{children}</SettingsProvider>
+        <CartHydrator />
         <Toaster position='top-right' />
       </body>
     </html>

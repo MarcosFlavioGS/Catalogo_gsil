@@ -13,10 +13,20 @@ export function cartTotal(items: ProductCart[]): number {
 
 export function buildOrderMessage(
   items: ProductCart[],
-  customer: { name: string; email?: string; phone?: string; notes?: string },
-  settings: Pick<SiteSettings, 'orderGreeting' | 'orderClosing'>
+  customer: {
+    name: string
+    email?: string
+    phone?: string
+    company?: string
+    document?: string
+    city?: string
+    notes?: string
+  },
+  settings: Pick<SiteSettings, 'orderGreeting' | 'orderClosing'>,
+  orderId?: number
 ): string {
   const lines: string[] = [settings.orderGreeting.trim(), '']
+  if (orderId) lines.push(`*Pedido #${orderId}*`, '')
 
   items.forEach((item, index) => {
     lines.push(`${index + 1}. ${item.name} — ${item.quantity} un.`)
@@ -29,8 +39,11 @@ export function buildOrderMessage(
 
   lines.push(`Total estimado: ${formatPrice(cartTotal(items))}`, '')
   lines.push(`Nome: ${customer.name}`)
-  if (customer.email) lines.push(`E-mail: ${customer.email}`)
+  if (customer.company) lines.push(`Empresa: ${customer.company}`)
+  if (customer.document) lines.push(`CNPJ/CPF: ${customer.document}`)
   if (customer.phone) lines.push(`Telefone: ${customer.phone}`)
+  if (customer.email) lines.push(`E-mail: ${customer.email}`)
+  if (customer.city) lines.push(`Cidade: ${customer.city}`)
   if (customer.notes) lines.push(`Observações: ${customer.notes}`)
   if (settings.orderClosing.trim()) lines.push('', settings.orderClosing.trim())
 

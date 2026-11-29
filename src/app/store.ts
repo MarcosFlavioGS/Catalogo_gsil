@@ -1,5 +1,6 @@
 import { ProductCart } from '@/types/product'
 import { create } from 'zustand'
+import { createJSONStorage, persist } from 'zustand/middleware'
 
 interface Cart {
   itemCount: number
@@ -9,6 +10,7 @@ interface Cart {
   removeItem: (key: string) => void
   /** `key` is the cart line key, see `cartLineKey()` */
   updateQuantity: (key: string, quantity: number) => void
+  clear: () => void
 }
 
 /** The same product with different size/weight/length options is a separate cart line. */
@@ -20,33 +22,47 @@ function countItems(items: ProductCart[]): number {
   return items.reduce((total, item) => total + item.quantity, 0)
 }
 
-const useCartStore = create<Cart>((set) => ({
-  itemCount: 0,
-  items: [],
-  addItem: (item: ProductCart) =>
-    set((state) => {
-      const key = cartLineKey(item)
-      const exists = state.items.some((i) => cartLineKey(i) === key)
+// The cart is kept in the visitor's browser (localStorage), so it survives reloads — no database involved.
+// skipHydration avoids a server/client mismatch; <CartHydrator /> loads it after the first render.
+const useCartStore = create<Cart>()(
+  persist(
+    (set) => ({
+      itemCount: 0,
+      items: [],
+      addItem: (item: ProductCart) =>
+        set((state) => {
+          const key = cartLineKey(item)
+          const exists = state.items.some((i) => cartLineKey(i) === key)
 
-      const items = exists
-        ? state.items.map((i) =>
-            cartLineKey(i) === key ? { ...i, quantity: i.quantity + item.quantity } : i
-          )
-        : [...state.items, item]
+          const items = exists
+            ? state.items.map((i) =>
+                cartLineKey(i) === key ? { ...i, quantity: i.quantity + item.quantity } : i
+              )
+            : [...state.items, item]
 
-      return { items, itemCount: countItems(items) }
+          return { items, itemCount: countItems(items) }
+        }),
+      removeItem: (key: string) =>
+        set((state) => {
+          const items = state.items.filter((i) => cartLineKey(i) !== key)
+          return { items, itemCount: countItems(items) }
+        }),
+      updateQuantity: (key: string, quantity: number) =>
+        set((state) => {
+          if (quantity < 1) return state
+          const items = state.items.map((i) => (cartLineKey(i) === key ? { ...i, quantity } : i))
+          return { items, itemCount: countItems(items) }
+        }),
+      clear: () => set({ items: [], itemCount: 0 })
     }),
-  removeItem: (key: string) =>
-    set((state) => {
-      const items = state.items.filter((i) => cartLineKey(i) !== key)
-      return { items, itemCount: countItems(items) }
-    }),
-  updateQuantity: (key: string, quantity: number) =>
-    set((state) => {
-      if (quantity < 1) return state
-      const items = state.items.map((i) => (cartLineKey(i) === key ? { ...i, quantity } : i))
-      return { items, itemCount: countItems(items) }
-    })
-}))
+    {
+      name: 'gsil-cart',
+      version: 1,
+      storage: createJSONStorage(() => localStorage),
+      partialize: (state) => ({ items: state.items, itemCount: state.itemCount }),
+      skipHydration: true
+    }
+  )
+)
 
 export default useCartStore
