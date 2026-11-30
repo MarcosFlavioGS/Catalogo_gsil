@@ -1,5 +1,8 @@
 // Product images are either uploaded to our Vercel Blob store or are the original files in /public/products.
 
+/** Photos per product */
+export const MAX_IMAGES = 8
+
 export function isBlobUrl(url: string): boolean {
   try {
     const parsed = new URL(url)

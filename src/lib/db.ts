@@ -2,6 +2,7 @@ import 'server-only'
 import { neon } from '@neondatabase/serverless'
 import { unstable_cache } from 'next/cache'
 import { Product } from '@/types/product'
+import { PriceTier, sortTiers } from '@/lib/pricing'
 
 export const PRODUCTS_CACHE_TAG = 'products'
 
@@ -18,6 +19,8 @@ interface ProductRow {
   price: string | number
   category: string
   image_url: string
+  images: string[] | null
+  price_tiers: PriceTier[] | null
   size_options: string[] | null
   weight: string[] | null
   length_options: string[] | null
@@ -30,7 +33,9 @@ function toProduct(row: ProductRow): Product {
     description: row.description,
     price: Number(row.price),
     category: row.category,
-    imageUrl: row.image_url,
+    imageUrl: row.images?.[0] ?? row.image_url,
+    images: row.images?.length ? row.images : row.image_url ? [row.image_url] : [],
+    priceTiers: sortTiers(row.price_tiers ?? []),
     sizeOptions: row.size_options ?? [],
     weight: row.weight ?? [],
     lengthOptions: row.length_options ?? []
@@ -55,12 +60,13 @@ export async function getProduct(id: string): Promise<Product | null> {
   return products.find((p) => p.id === id) ?? null
 }
 
-export type ProductInput = Omit<Product, 'id'>
+export type ProductInput = Omit<Product, 'id' | 'imageUrl'>
 
 export async function insertProduct(id: string, p: ProductInput): Promise<void> {
   await sql()`
-    INSERT INTO products (id, name, description, price, category, image_url, size_options, weight, length_options)
-    VALUES (${id}, ${p.name}, ${p.description}, ${p.price}, ${p.category}, ${p.imageUrl},
+    INSERT INTO products (id, name, description, price, category, image_url, images, price_tiers, size_options, weight, length_options)
+    VALUES (${id}, ${p.name}, ${p.description}, ${p.price}, ${p.category}, ${p.images[0] ?? ''}, ${p.images},
+            ${JSON.stringify(p.priceTiers)}::jsonb,
             ${p.sizeOptions ?? []}, ${p.weight ?? []}, ${p.lengthOptions ?? []})
   `
 }
@@ -72,7 +78,9 @@ export async function updateProductRow(id: string, p: ProductInput): Promise<voi
       description = ${p.description},
       price = ${p.price},
       category = ${p.category},
-      image_url = ${p.imageUrl},
+      image_url = ${p.images[0] ?? ''},
+      images = ${p.images},
+      price_tiers = ${JSON.stringify(p.priceTiers)}::jsonb,
       size_options = ${p.sizeOptions ?? []},
       weight = ${p.weight ?? []},
       length_options = ${p.lengthOptions ?? []},
@@ -92,7 +100,7 @@ export async function findProductUncached(id: string): Promise<Product | null> {
 }
 
 export async function isImageInUse(url: string): Promise<boolean> {
-  const rows = await sql()`SELECT 1 FROM products WHERE image_url = ${url} LIMIT 1`
+  const rows = await sql()`SELECT 1 FROM products WHERE ${url} = ANY(images) OR image_url = ${url} LIMIT 1`
   return rows.length > 0
 }
 

@@ -15,6 +15,7 @@ export interface SiteSettings {
   contactIntro: string
   orderGreeting: string
   orderClosing: string
+  deliveryNote: string
 }
 
 export const DEFAULT_SETTINGS: SiteSettings = {
@@ -31,7 +32,8 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   aboutCta: 'Fale com a gente pelo WhatsApp e receba um orçamento sem compromisso.',
   contactIntro: 'Envie sua mensagem e responderemos pelo WhatsApp o mais rápido possível.',
   orderGreeting: 'Olá! Gostaria de fazer um pedido:',
-  orderClosing: 'Agradeço a atenção!'
+  orderClosing: 'Agradeço a atenção!',
+  deliveryNote: 'Entrega sujeita a custo, a ser informado após a confirmação de recebimento do pedido.'
 }
 
 export const SETTINGS_FIELDS: {
@@ -75,7 +77,14 @@ export const SETTINGS_FIELDS: {
     label: 'Início da mensagem',
     help: 'Aparece antes da lista de produtos'
   },
-  { section: 'Mensagem de pedido (WhatsApp)', key: 'orderClosing', label: 'Fim da mensagem' }
+  { section: 'Mensagem de pedido (WhatsApp)', key: 'orderClosing', label: 'Fim da mensagem' },
+  {
+    section: 'Mensagem de pedido (WhatsApp)',
+    key: 'deliveryNote',
+    label: 'Aviso sobre o frete',
+    help: 'Aparece quando o cliente escolhe Entrega',
+    multiline: true
+  }
 ]
 
 export function normalizePhone(value: string): string {

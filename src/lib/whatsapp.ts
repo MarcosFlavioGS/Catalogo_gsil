@@ -1,51 +1,80 @@
+// WhatsApp links and the order message sent by the customer at checkout.
+
 import { ProductCart } from '@/types/product'
 import { formatPrice } from '@/lib/format'
+import { formatKg, priceLines } from '@/lib/pricing'
 import { SiteSettings, normalizePhone } from '@/lib/site-settings'
+import { DELIVERY_LABELS, OrderCustomer, formatAddress } from '@/lib/order-types'
 
 export function whatsappLink(phone: string, text?: string): string {
   const base = `https://wa.me/${normalizePhone(phone)}`
   return text ? `${base}?text=${encodeURIComponent(text)}` : base
 }
 
+/** Prices every cart line (price tables chosen by quantity per product). See lib/pricing.ts */
+export function priceCart(items: ProductCart[]) {
+  return priceLines(items, (item) => item)
+}
+
 export function cartTotal(items: ProductCart[]): number {
-  return items.reduce((total, item) => total + item.price * item.quantity, 0)
+  return priceCart(items).total
+}
+
+/** One priced line as shown in the message (from the browser's calculation or the server's). */
+export interface MessageLine {
+  name: string
+  quantity: number
+  size?: string
+  weight?: string
+  length?: string
+  unitPrice: number
+  lineTotal: number
+  tierName?: string
+  pricePerKg?: number
+  weightKg?: number
 }
 
 export function buildOrderMessage(
-  items: ProductCart[],
-  customer: {
-    name: string
-    email?: string
-    phone?: string
-    company?: string
-    document?: string
-    city?: string
-    notes?: string
-  },
-  settings: Pick<SiteSettings, 'orderGreeting' | 'orderClosing'>,
+  lines: MessageLine[],
+  total: number,
+  customer: OrderCustomer,
+  settings: Pick<SiteSettings, 'orderGreeting' | 'orderClosing' | 'deliveryNote'>,
   orderId?: number
 ): string {
-  const lines: string[] = [settings.orderGreeting.trim(), '']
-  if (orderId) lines.push(`*Pedido #${orderId}*`, '')
+  const out: string[] = [settings.orderGreeting.trim(), '']
+  if (orderId) out.push(`*Pedido #${orderId}*`, '')
 
-  items.forEach((item, index) => {
-    lines.push(`${index + 1}. ${item.name} — ${item.quantity} un.`)
-    if (item.size) lines.push(`   • Tamanho: ${item.size}`)
-    if (item.weight) lines.push(`   • Gramatura: ${item.weight}`)
-    if (item.length) lines.push(`   • Metragem: ${item.length}`)
-    lines.push(`   • Preço unitário: ${formatPrice(item.price)}`)
-    lines.push('')
+  lines.forEach((line, index) => {
+    out.push(`${index + 1}. ${line.name} — ${line.quantity} un.`)
+    if (line.size) out.push(`   • Largura: ${line.size}`)
+    if (line.weight) out.push(`   • Gramatura: ${line.weight}`)
+    if (line.length) out.push(`   • Metragem: ${line.length}`)
+    if (line.tierName)
+      out.push(
+        `   • Tabela: ${line.tierName}${line.pricePerKg ? ` (${formatPrice(line.pricePerKg)}/kg)` : ''}` +
+          (line.weightKg ? ` · ${formatKg(line.weightKg)} por bobina` : '')
+      )
+    out.push(`   • Preço unitário: ${formatPrice(line.unitPrice)} · Subtotal: ${formatPrice(line.lineTotal)}`)
+    out.push('')
   })
+  out.push(`*Total estimado: ${formatPrice(total)}*`, '')
 
-  lines.push(`Total estimado: ${formatPrice(cartTotal(items))}`, '')
-  lines.push(`Nome: ${customer.name}`)
-  if (customer.company) lines.push(`Empresa: ${customer.company}`)
-  if (customer.document) lines.push(`CNPJ/CPF: ${customer.document}`)
-  if (customer.phone) lines.push(`Telefone: ${customer.phone}`)
-  if (customer.email) lines.push(`E-mail: ${customer.email}`)
-  if (customer.city) lines.push(`Cidade: ${customer.city}`)
-  if (customer.notes) lines.push(`Observações: ${customer.notes}`)
-  if (settings.orderClosing.trim()) lines.push('', settings.orderClosing.trim())
+  out.push('*Dados do cliente*')
+  if (customer.company) out.push(`Razão social / Nome: ${customer.company}`)
+  if (customer.document) out.push(`CNPJ/CPF: ${customer.document}`)
+  out.push(`Contato: ${customer.name}${customer.phone ? ` · ${customer.phone}` : ''}`)
+  if (customer.email) out.push(`E-mail: ${customer.email}`)
+  if (customer.city && !customer.address) out.push(`Cidade: ${customer.city}`)
 
-  return lines.join('\n')
+  if (customer.delivery) {
+    out.push('', `*Forma de entrega:* ${DELIVERY_LABELS[customer.delivery]}`)
+    if (customer.delivery === 'entrega' && customer.address) {
+      out.push(formatAddress(customer.address))
+      if (settings.deliveryNote.trim()) out.push(`_${settings.deliveryNote.trim()}_`)
+    }
+  }
+
+  if (customer.notes) out.push('', `Observações: ${customer.notes}`)
+  if (settings.orderClosing.trim()) out.push('', settings.orderClosing.trim())
+  return out.join('\n')
 }

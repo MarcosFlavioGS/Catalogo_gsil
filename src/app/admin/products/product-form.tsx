@@ -2,8 +2,6 @@
 
 import { useEffect, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import Image from 'next/image'
-import { upload } from '@vercel/blob/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -12,58 +10,42 @@ import { Badge } from '@/components/ui/badge'
 import { Product } from '@/types/product'
 import { priceToInput, splitOptions } from '@/lib/format'
 import { ProductFormValues, createProduct, discardUpload, updateProduct } from '../actions'
-
-const MAX_IMAGE_SIDE = 1600
+import { ImageGalleryField } from './image-gallery-field'
+import { PriceTiersField } from './price-tiers-field'
 
 function toFormValues(product?: Product): ProductFormValues {
+  const tiers = product?.priceTiers ?? []
   return {
     name: product?.name ?? '',
     description: product?.description ?? '',
-    price: product ? priceToInput(product.price) : '',
+    price: product && !tiers.length ? priceToInput(product.price) : '',
     category: product?.category ?? '',
-    imageUrl: product?.imageUrl ?? '',
+    images: product?.images ?? [],
+    priceMode: tiers.length ? 'weight' : 'fixed',
+    priceTiers: tiers.length
+      ? tiers.map((t) => ({
+          name: t.name,
+          pricePerKg: priceToInput(t.pricePerKg),
+          minQuantity: String(t.minQuantity)
+        }))
+      : [{ name: 'Varejo', pricePerKg: '', minQuantity: '1' }],
     sizeOptions: product?.sizeOptions?.join('\n') ?? '',
     weight: product?.weight?.join('\n') ?? '',
     lengthOptions: product?.lengthOptions?.join('\n') ?? ''
   }
 }
 
-// Shrinks big phone photos to a web-friendly JPEG before upload (faster on mobile data).
-// Falls back to the original file if the browser can't decode it.
-async function prepareImage(file: File): Promise<File> {
-  try {
-    const bitmap = await createImageBitmap(file)
-    const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(bitmap.width, bitmap.height))
-    const webFriendly = ['image/jpeg', 'image/png', 'image/webp'].includes(file.type)
-    if (scale === 1 && file.size < 1_500_000 && webFriendly) return file
-
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.round(bitmap.width * scale)
-    canvas.height = Math.round(bitmap.height * scale)
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return file
-    ctx.fillStyle = '#fff'
-    ctx.fillRect(0, 0, canvas.width, canvas.height)
-    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85))
-    if (!blob) return file
-    const baseName = file.name.replace(/\.[^.]+$/, '') || 'foto'
-    return new File([blob], `${baseName}.jpg`, { type: 'image/jpeg' })
-  } catch {
-    return file
-  }
-}
-
 function OptionsField({
   id,
   label,
+  help,
   placeholder,
   value,
   onChange
 }: {
-  id: keyof ProductFormValues
+  id: 'sizeOptions' | 'weight' | 'lengthOptions'
   label: string
+  help?: string
   placeholder: string
   value: string
   onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => void
@@ -72,6 +54,7 @@ function OptionsField({
   return (
     <div className='space-y-2'>
       <Label htmlFor={id}>{label}</Label>
+      {help && <p className='text-sm text-muted-foreground'>{help}</p>}
       <Textarea
         id={id}
         name={id}
@@ -97,16 +80,14 @@ function OptionsField({
 
 export function ProductForm({ product, categories }: { product?: Product; categories: string[] }) {
   const router = useRouter()
-  const fileInputRef = useRef<HTMLInputElement>(null)
   const [values, setValues] = useState<ProductFormValues>(() => toFormValues(product))
   const [isDirty, setIsDirty] = useState(false)
-  const [uploadProgress, setUploadProgress] = useState<number | null>(null)
+  const [isUploading, setIsUploading] = useState(false)
   const [error, setError] = useState<{ message: string; unauthorized?: boolean } | null>(null)
   const [isSaving, startSaving] = useTransition()
-  // Image uploaded in this form session but not saved yet (deleted again if replaced or cancelled)
-  const unsavedUpload = useRef<string | null>(null)
+  // Photos uploaded in this form session but not saved yet: deleted from Blob if removed or cancelled
+  const unsavedUploads = useRef(new Set<string>())
   const isEdit = Boolean(product)
-  const isUploading = uploadProgress !== null
 
   useEffect(() => {
     if (!isDirty) return
@@ -115,51 +96,20 @@ export function ProductForm({ product, categories }: { product?: Product; catego
     return () => window.removeEventListener('beforeunload', warn)
   }, [isDirty])
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const { name, value } = e.target
-    setValues((prev) => ({ ...prev, [name]: value }))
+  const set = <K extends keyof ProductFormValues>(key: K, value: ProductFormValues[K]) => {
+    setValues((prev) => ({ ...prev, [key]: value }))
     setIsDirty(true)
-  }
-
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const original = e.target.files?.[0]
-    if (!original) return
-
     setError(null)
-    setUploadProgress(0)
-    try {
-      const file = await prepareImage(original)
-      const blob = await upload(`products/${file.name}`, file, {
-        access: 'public',
-        handleUploadUrl: '/api/upload',
-        onUploadProgress: ({ percentage }) => setUploadProgress(Math.round(percentage))
-      })
-      if (unsavedUpload.current) void discardUpload(unsavedUpload.current)
-      unsavedUpload.current = blob.url
-      setValues((prev) => ({ ...prev, imageUrl: blob.url }))
-      setIsDirty(true)
-    } catch (err) {
-      console.error('Erro ao enviar imagem:', err)
-      const message = err instanceof Error ? err.message : ''
-      setError(
-        /autorizado|401|token/i.test(message)
-          ? { message: 'Sua sessão expirou. Entre novamente para enviar a foto.', unauthorized: true }
-          : {
-              message:
-                'Não foi possível enviar a foto. Verifique a internet e se o arquivo é uma foto (JPG, PNG ou WebP) com até 20 MB.'
-            }
-      )
-    } finally {
-      setUploadProgress(null)
-      if (fileInputRef.current) fileInputRef.current.value = ''
-    }
   }
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+    set(e.target.name as 'name', e.target.value)
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     setError(null)
-    if (!values.imageUrl) {
-      setError({ message: 'Envie uma foto do produto antes de salvar.' })
+    if (values.images.length === 0) {
+      setError({ message: 'Envie pelo menos uma foto do produto antes de salvar.' })
       return
     }
 
@@ -170,7 +120,7 @@ export function ProductForm({ product, categories }: { product?: Product; catego
           setError({ message: result.error, unauthorized: result.unauthorized })
           return
         }
-        unsavedUpload.current = null
+        unsavedUploads.current.clear()
         setIsDirty(false)
         router.push('/admin?saved=1')
         router.refresh()
@@ -183,7 +133,8 @@ export function ProductForm({ product, categories }: { product?: Product; catego
 
   const handleCancel = () => {
     if (isDirty && !confirm('Descartar as alterações deste produto?')) return
-    if (unsavedUpload.current) void discardUpload(unsavedUpload.current)
+    for (const url of unsavedUploads.current) void discardUpload(url)
+    unsavedUploads.current.clear()
     setIsDirty(false)
     router.push('/admin')
   }
@@ -191,45 +142,31 @@ export function ProductForm({ product, categories }: { product?: Product; catego
   return (
     <form
       onSubmit={handleSubmit}
-      className='space-y-6 max-w-2xl'>
-      <div className='space-y-2'>
-        <Label htmlFor='name'>Nome do Produto</Label>
-        <Input
-          id='name'
-          name='name'
-          value={values.name}
-          onChange={handleChange}
-          required
-        />
-      </div>
-
-      <div className='space-y-2'>
-        <Label htmlFor='description'>Descrição</Label>
-        <Textarea
-          id='description'
-          name='description'
-          value={values.description}
-          onChange={handleChange}
-          required
-        />
-      </div>
-
-      <div className='grid grid-cols-1 sm:grid-cols-2 gap-4'>
+      className='max-w-3xl space-y-8'>
+      <section className='space-y-6'>
         <div className='space-y-2'>
-          <Label htmlFor='price'>Preço (R$)</Label>
+          <Label htmlFor='name'>Nome do Produto</Label>
           <Input
-            id='price'
-            name='price'
-            type='text'
-            inputMode='decimal'
-            placeholder='Ex: 45,90'
-            value={values.price}
+            id='name'
+            name='name'
+            value={values.name}
             onChange={handleChange}
             required
           />
         </div>
 
         <div className='space-y-2'>
+          <Label htmlFor='description'>Descrição</Label>
+          <Textarea
+            id='description'
+            name='description'
+            value={values.description}
+            onChange={handleChange}
+            required
+          />
+        </div>
+
+        <div className='space-y-2 sm:max-w-sm'>
           <Label htmlFor='category'>Categoria</Label>
           <Input
             id='category'
@@ -249,73 +186,105 @@ export function ProductForm({ product, categories }: { product?: Product; catego
             ))}
           </datalist>
         </div>
-      </div>
+      </section>
 
-      <div className='space-y-2'>
-        <Label>Foto do Produto</Label>
-        <div className='flex flex-col gap-4'>
-          <input
-            type='file'
-            ref={fileInputRef}
-            onChange={handleFileChange}
-            accept='image/*'
-            className='hidden'
-          />
+      <section className='border-t pt-8'>
+        <ImageGalleryField
+          images={values.images}
+          onChange={(images) => set('images', images)}
+          onUploaded={(url) => unsavedUploads.current.add(url)}
+          onRemoved={(url) => {
+            // Saved photos are only deleted from storage when the product is saved
+            if (unsavedUploads.current.delete(url)) void discardUpload(url)
+          }}
+          onError={(message, unauthorized) => setError({ message, unauthorized })}
+          onBusyChange={setIsUploading}
+        />
+      </section>
 
-          <div>
-            <Button
-              type='button'
-              variant='outline'
-              size='lg'
-              onClick={() => fileInputRef.current?.click()}
-              disabled={isUploading || isSaving}>
-              {isUploading
-                ? `Enviando foto... ${uploadProgress}%`
-                : values.imageUrl
-                  ? 'Trocar Foto'
-                  : 'Escolher Foto'}
-            </Button>
-          </div>
-
-          {values.imageUrl && (
-            <div className='relative h-48 w-48 border rounded-md overflow-hidden'>
-              <Image
-                src={values.imageUrl}
-                alt='Pré-visualização'
-                fill
-                className='object-contain'
-              />
-            </div>
-          )}
+      <section className='space-y-6 border-t pt-8'>
+        <div>
+          <h2 className='text-xl font-semibold'>Opções</h2>
+          <p className='text-sm text-muted-foreground'>
+            Escreva <strong>uma opção por linha</strong>. Deixe em branco o que não se aplica ao produto.
+          </p>
         </div>
-      </div>
+        <OptionsField
+          id='sizeOptions'
+          label='Larguras (tamanhos)'
+          placeholder={'50cm\n70cm\n120cm'}
+          value={values.sizeOptions}
+          onChange={handleChange}
+        />
+        <OptionsField
+          id='weight'
+          label='Gramaturas'
+          placeholder={'20g/m²\n35g/m²'}
+          value={values.weight}
+          onChange={handleChange}
+        />
+        <OptionsField
+          id='lengthOptions'
+          label='Metragens'
+          placeholder={'100m\n200m'}
+          value={values.lengthOptions}
+          onChange={handleChange}
+        />
+      </section>
 
-      <p className='text-sm text-muted-foreground'>
-        Nas opções abaixo, escreva <strong>uma opção por linha</strong>. Deixe em branco o que não se aplica
-        ao produto.
-      </p>
+      <section className='space-y-5 border-t pt-8'>
+        <h2 className='text-xl font-semibold'>Preço</h2>
+        <fieldset className='grid gap-3 sm:grid-cols-2'>
+          <legend className='sr-only'>Como calcular o preço</legend>
+          {(
+            [
+              ['weight', 'Calculado pelo peso', 'Tabelas como Varejo e Atacado, em R$ por kg'],
+              ['fixed', 'Preço fixo', 'O mesmo preço para qualquer opção']
+            ] as const
+          ).map(([mode, title, help]) => (
+            <label
+              key={mode}
+              className={`flex cursor-pointer gap-3 rounded-lg border p-4 ${values.priceMode === mode ? 'border-primary ring-1 ring-primary' : ''}`}>
+              <input
+                type='radio'
+                name='priceMode'
+                value={mode}
+                checked={values.priceMode === mode}
+                onChange={() => set('priceMode', mode)}
+                className='mt-1'
+              />
+              <span>
+                <span className='block font-medium'>{title}</span>
+                <span className='block text-sm text-muted-foreground'>{help}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
 
-      <OptionsField
-        id='sizeOptions'
-        label='Tamanhos'
-        placeholder={'50cm\n70cm\n120cm'}
-        value={values.sizeOptions}
-        onChange={handleChange}
-      />
-      <OptionsField
-        id='weight'
-        label='Gramaturas'
-        placeholder={'20g/m²\n35g/m²'}
-        value={values.weight}
-        onChange={handleChange}
-      />
-      <OptionsField
-        id='lengthOptions'
-        label='Metragens'
-        placeholder={'100m\n200m'}
-        value={values.lengthOptions}
-        onChange={handleChange}
-      />
+        {values.priceMode === 'fixed' ? (
+          <div className='space-y-2 sm:max-w-xs'>
+            <Label htmlFor='price'>Preço por unidade (R$)</Label>
+            <Input
+              id='price'
+              name='price'
+              type='text'
+              inputMode='decimal'
+              placeholder='Ex: 45,90'
+              value={values.price}
+              onChange={handleChange}
+              required
+            />
+          </div>
+        ) : (
+          <PriceTiersField
+            rows={values.priceTiers}
+            onChange={(rows) => set('priceTiers', rows)}
+            sizeOptions={values.sizeOptions}
+            weightOptions={values.weight}
+            lengthOptions={values.lengthOptions}
+          />
+        )}
+      </section>
 
       {error && (
         <div
@@ -337,7 +306,7 @@ export function ProductForm({ product, categories }: { product?: Product; catego
         </div>
       )}
 
-      <div className='flex flex-col-reverse sm:flex-row gap-4'>
+      <div className='flex flex-col-reverse gap-4 border-t pt-6 sm:flex-row'>
         <Button
           type='button'
           variant='outline'

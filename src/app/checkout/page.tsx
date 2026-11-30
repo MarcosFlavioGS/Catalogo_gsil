@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowLeft, CheckCircle2, ShoppingCart } from 'lucide-react'
 import useCartStore, { useCartHydrated, cartLineKey } from '@/app/store'
 import { SiteShell } from '@/components/site-shell'
@@ -12,9 +12,12 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { WhatsAppIcon } from '@/components/whatsapp'
 import { useSettings } from '@/components/settings-provider'
-import { buildOrderMessage, cartTotal, whatsappLink } from '@/lib/whatsapp'
+import { MessageLine, buildOrderMessage, priceCart, whatsappLink } from '@/lib/whatsapp'
 import { formatPrice } from '@/lib/format'
+import type { DeliveryMethod, OrderAddress, OrderCustomer } from '@/lib/order-types'
 import { placeOrder } from './actions'
+import { validateCustomer } from './validation'
+import { DeliveryFields, EMPTY_ADDRESS } from './delivery-fields'
 
 const NEXT_STEPS = [
   'Ao enviar, o WhatsApp abre com a mensagem do pedido já preenchida.',
@@ -23,54 +26,133 @@ const NEXT_STEPS = [
 ]
 
 const SAVE_TIMEOUT_MS = 6000
+/** Customer details are remembered on this device (not on our server) to speed up the next order */
+const SAVED_CUSTOMER_KEY = 'gsil-customer'
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
   return Promise.race([promise, new Promise<null>((resolve) => setTimeout(() => resolve(null), ms))])
+}
+
+interface FormState {
+  company: string
+  document: string
+  name: string
+  phone: string
+  email: string
+  delivery: DeliveryMethod | ''
+  address: OrderAddress
+  notes: string
+  website: string // honeypot, hidden from people
+}
+
+const EMPTY_FORM: FormState = {
+  company: '',
+  document: '',
+  name: '',
+  phone: '',
+  email: '',
+  delivery: '',
+  address: EMPTY_ADDRESS,
+  notes: '',
+  website: ''
+}
+
+function Field({
+  id,
+  label,
+  optional,
+  hint,
+  ...input
+}: React.ComponentProps<typeof Input> & { id: string; label: string; optional?: boolean; hint?: string }) {
+  return (
+    <div className='space-y-2'>
+      <Label htmlFor={id}>
+        {label}{' '}
+        {optional ? (
+          <span className='font-normal text-muted-foreground'>(opcional)</span>
+        ) : (
+          <span className='text-destructive'>*</span>
+        )}
+      </Label>
+      <Input
+        id={id}
+        name={id}
+        required={!optional}
+        {...input}
+      />
+      {hint && <p className='text-xs text-muted-foreground'>{hint}</p>}
+    </div>
+  )
 }
 
 export default function CheckoutPage() {
   const { items, clear } = useCartStore()
   const hydrated = useCartHydrated()
   const settings = useSettings()
-  const [form, setForm] = useState({
-    name: '',
-    phone: '',
-    email: '',
-    company: '',
-    document: '',
-    city: '',
-    notes: '',
-    website: '' // honeypot, hidden from people
-  })
+  const [form, setForm] = useState<FormState>(EMPTY_FORM)
+  const [error, setError] = useState<string | null>(null)
   const [isSending, setIsSending] = useState(false)
   const [sent, setSent] = useState<{ orderId: number | null; url: string } | null>(null)
+  const priced = priceCart(items)
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const { name, value } = e.target
-    setForm((prev) => ({ ...prev, [name]: value }))
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(SAVED_CUSTOMER_KEY) ?? 'null')
+      if (saved && typeof saved === 'object')
+        setForm((prev) => ({ ...prev, ...saved, address: { ...EMPTY_ADDRESS, ...saved.address }, notes: '' }))
+    } catch {
+      // ignore: storage unavailable
+    }
+  }, [])
+
+  const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
+    setForm((prev) => ({ ...prev, [key]: value }))
+    setError(null)
   }
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+    set(e.target.name as 'name', e.target.value)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (isSending) return
-    setIsSending(true)
 
-    // Open the tab now, while we still have the click: browsers block pop-ups opened after an await
-    const win = window.open('', '_blank')
-
-    const customer = {
+    const customer: OrderCustomer = {
+      company: form.company.trim(),
+      document: form.document.trim(),
       name: form.name.trim(),
       phone: form.phone.trim(),
       email: form.email.trim(),
-      company: form.company.trim(),
-      document: form.document.trim(),
-      city: form.city.trim(),
+      delivery: form.delivery || undefined,
+      address: form.delivery === 'entrega' ? form.address : undefined,
       notes: form.notes.trim()
     }
+    const problem = validateCustomer(customer)
+    if (problem) {
+      setError(problem)
+      return
+    }
+
+    setIsSending(true)
+    // Open the tab now, while we still have the click: browsers block pop-ups opened after an await
+    const win = window.open('', '_blank')
 
     // Save the order so it shows up in the admin even if the WhatsApp message is never sent.
-    // If saving fails or is slow, still send the customer to WhatsApp — never lose the sale.
+    // The server recomputes the prices; if saving fails or is slow, the customer still goes to
+    // WhatsApp with the prices calculated here — never lose the sale.
     let orderId: number | null = null
+    let lines: MessageLine[] = priced.lines.map(({ item, unitPrice, lineTotal, tier, weightKg }) => ({
+      name: item.name,
+      quantity: item.quantity,
+      size: item.size,
+      weight: item.weight,
+      length: item.length,
+      unitPrice,
+      lineTotal,
+      tierName: tier?.name,
+      pricePerKg: tier?.pricePerKg,
+      weightKg
+    }))
+    let total = priced.total
     try {
       const result = await withTimeout(
         placeOrder(
@@ -85,18 +167,36 @@ export default function CheckoutPage() {
         ),
         SAVE_TIMEOUT_MS
       )
-      if (result?.ok && result.orderId) orderId = result.orderId
-    } catch (error) {
-      console.error('Falha ao registrar pedido:', error)
+      if (result && !result.ok && result.invalid) {
+        win?.close()
+        setError(result.error)
+        setIsSending(false)
+        return
+      }
+      if (result?.ok) {
+        orderId = result.orderId
+        lines = result.lines
+        total = result.total
+      }
+    } catch (err) {
+      console.error('Falha ao registrar pedido:', err)
     }
 
     const url = whatsappLink(
       settings.whatsappPhone,
-      buildOrderMessage(items, customer, settings, orderId ?? undefined)
+      buildOrderMessage(lines, total, customer, settings, orderId ?? undefined)
     )
     if (win) win.location.href = url
     else window.location.href = url
 
+    try {
+      const remember: Partial<FormState> = { ...form }
+      delete remember.notes
+      delete remember.website
+      localStorage.setItem(SAVED_CUSTOMER_KEY, JSON.stringify(remember))
+    } catch {
+      // ignore: storage unavailable
+    }
     setSent({ orderId, url })
     clear()
     setIsSending(false)
@@ -203,98 +303,71 @@ export default function CheckoutPage() {
         <div className='mt-8 grid gap-8 lg:grid-cols-[1fr_400px]'>
           <form
             onSubmit={handleSubmit}
-            className='space-y-6 rounded-xl border bg-card p-5 shadow-sm sm:p-6'>
-            <h2 className='text-lg font-semibold'>Seus dados</h2>
-            <div className='grid gap-6 sm:grid-cols-2'>
-              <div className='space-y-2'>
-                <Label htmlFor='name'>
-                  Seu nome <span className='text-destructive'>*</span>
-                </Label>
-                <Input
+            noValidate
+            className='space-y-8 rounded-xl border bg-card p-5 shadow-sm sm:p-6'>
+            <section className='space-y-5'>
+              <h2 className='text-lg font-semibold'>Dados para o pedido</h2>
+              <div className='grid gap-5 sm:grid-cols-2'>
+                <Field
+                  id='company'
+                  label='Razão social ou nome completo'
+                  autoComplete='organization'
+                  value={form.company}
+                  onChange={handleChange}
+                />
+                <Field
+                  id='document'
+                  label='CNPJ ou CPF'
+                  inputMode='numeric'
+                  placeholder='00.000.000/0000-00'
+                  value={form.document}
+                  onChange={handleChange}
+                />
+                <Field
                   id='name'
-                  name='name'
+                  label='Nome para contato'
+                  autoComplete='name'
+                  placeholder='Com quem falamos?'
                   value={form.name}
                   onChange={handleChange}
-                  autoComplete='name'
-                  placeholder='Como devemos chamar você?'
-                  required
                 />
-              </div>
-              <div className='space-y-2'>
-                <Label htmlFor='phone'>
-                  Seu WhatsApp <span className='text-destructive'>*</span>
-                </Label>
-                <Input
+                <Field
                   id='phone'
-                  name='phone'
-                  value={form.phone}
-                  onChange={handleChange}
+                  label='WhatsApp'
                   type='tel'
                   inputMode='tel'
                   autoComplete='tel'
                   placeholder='(11) 91234-5678'
-                  required
-                />
-              </div>
-              <div className='space-y-2'>
-                <Label htmlFor='company'>
-                  Empresa <span className='font-normal text-muted-foreground'>(opcional)</span>
-                </Label>
-                <Input
-                  id='company'
-                  name='company'
-                  value={form.company}
+                  hint='Usamos apenas para responder sobre este pedido.'
+                  value={form.phone}
                   onChange={handleChange}
-                  autoComplete='organization'
-                  placeholder='Nome da empresa'
                 />
-              </div>
-              <div className='space-y-2'>
-                <Label htmlFor='document'>
-                  CNPJ ou CPF <span className='font-normal text-muted-foreground'>(opcional)</span>
-                </Label>
-                <Input
-                  id='document'
-                  name='document'
-                  value={form.document}
-                  onChange={handleChange}
-                  inputMode='numeric'
-                  placeholder='00.000.000/0000-00'
-                />
-              </div>
-              <div className='space-y-2'>
-                <Label htmlFor='email'>
-                  E-mail <span className='font-normal text-muted-foreground'>(opcional)</span>
-                </Label>
-                <Input
+                <Field
                   id='email'
-                  name='email'
-                  value={form.email}
-                  onChange={handleChange}
+                  label='E-mail'
+                  optional
                   type='email'
                   autoComplete='email'
                   placeholder='voce@empresa.com.br'
-                />
-              </div>
-              <div className='space-y-2'>
-                <Label htmlFor='city'>
-                  Cidade / UF <span className='font-normal text-muted-foreground'>(opcional)</span>
-                </Label>
-                <Input
-                  id='city'
-                  name='city'
-                  value={form.city}
+                  value={form.email}
                   onChange={handleChange}
-                  autoComplete='address-level2'
-                  placeholder='Ex: São Paulo / SP'
                 />
               </div>
-            </div>
-            <p className='-mt-3 text-xs text-muted-foreground'>
-              Usamos seu WhatsApp apenas para responder sobre este pedido.
-            </p>
+            </section>
 
-            <div className='space-y-2'>
+            <section className='space-y-5 border-t pt-6'>
+              <h2 className='text-lg font-semibold'>Entrega</h2>
+              <DeliveryFields
+                delivery={form.delivery}
+                onDeliveryChange={(value) => set('delivery', value)}
+                address={form.address}
+                onAddressChange={(address) => set('address', address)}
+                deliveryNote={settings.deliveryNote}
+                pickupAddress={settings.address}
+              />
+            </section>
+
+            <div className='space-y-2 border-t pt-6'>
               <Label htmlFor='notes'>
                 Observações <span className='font-normal text-muted-foreground'>(opcional)</span>
               </Label>
@@ -304,7 +377,7 @@ export default function CheckoutPage() {
                 rows={3}
                 value={form.notes}
                 onChange={handleChange}
-                placeholder='Prazo desejado, forma de entrega, dúvidas…'
+                placeholder='Prazo desejado, horário para entrega, dúvidas…'
               />
             </div>
 
@@ -339,6 +412,14 @@ export default function CheckoutPage() {
               </ol>
             </div>
 
+            {error && (
+              <p
+                role='alert'
+                className='rounded-md border border-destructive bg-destructive/10 p-3 text-sm text-destructive'>
+                {error}
+              </p>
+            )}
+
             <Button
               type='submit'
               size='lg'
@@ -354,7 +435,7 @@ export default function CheckoutPage() {
             <div className='rounded-xl border bg-card p-5 shadow-sm sm:p-6'>
               <h2 className='text-lg font-semibold'>Resumo do pedido</h2>
               <ul className='mt-4 divide-y'>
-                {items.map((item) => (
+                {priced.lines.map(({ item, unitPrice, lineTotal, tier }) => (
                   <li
                     key={cartLineKey(item)}
                     className='flex gap-3 py-3 first:pt-0'>
@@ -373,21 +454,23 @@ export default function CheckoutPage() {
                         {[item.size, item.weight, item.length].filter(Boolean).join(' · ')}
                       </p>
                       <p className='text-xs text-muted-foreground'>
-                        {item.quantity} × {formatPrice(item.price)}
+                        {item.quantity} × {formatPrice(unitPrice)}
+                        {tier ? ` · ${tier.name}` : ''}
                       </p>
                     </div>
-                    <p className='text-sm font-semibold tabular-nums'>
-                      {formatPrice(item.price * item.quantity)}
-                    </p>
+                    <p className='text-sm font-semibold tabular-nums'>{formatPrice(lineTotal)}</p>
                   </li>
                 ))}
               </ul>
               <div className='mt-2 flex items-baseline justify-between border-t pt-4'>
                 <span className='font-semibold'>Total estimado</span>
                 <span className='text-2xl font-bold tabular-nums text-primary'>
-                  {formatPrice(cartTotal(items))}
+                  {formatPrice(priced.total)}
                 </span>
               </div>
+              {form.delivery === 'entrega' && (
+                <p className='mt-3 text-xs text-muted-foreground'>+ frete, informado após a confirmação.</p>
+              )}
             </div>
           </aside>
         </div>

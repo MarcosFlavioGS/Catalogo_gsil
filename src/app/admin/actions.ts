@@ -13,14 +13,19 @@ import {
 } from '@/lib/db'
 import { isAdmin } from '@/lib/session'
 import { parsePrice, splitOptions } from '@/lib/format'
-import { isAllowedImageUrl, isBlobUrl } from '@/lib/images'
+import { MAX_IMAGES, isAllowedImageUrl, isBlobUrl } from '@/lib/images'
+import { MAX_TIERS, PriceTier, rollWeightKg, sortTiers, startingPrice } from '@/lib/pricing'
 
 export interface ProductFormValues {
   name: string
   description: string
   price: string
   category: string
-  imageUrl: string
+  /** Photo URLs, cover first */
+  images: string[]
+  /** 'fixed' = one price per unit · 'weight' = price tables in R$/kg */
+  priceMode: 'fixed' | 'weight'
+  priceTiers: { name: string; pricePerKg: string; minQuantity: string }[]
   sizeOptions: string
   weight: string
   lengthOptions: string
@@ -39,30 +44,68 @@ const FAILED: ActionResult = {
   error: 'Não foi possível salvar agora. Verifique a internet e tente novamente.'
 }
 
+function parseTiers(raw: ProductFormValues['priceTiers']): PriceTier[] | string {
+  const tiers: PriceTier[] = []
+  for (const [index, row] of (raw ?? []).entries()) {
+    const name = String(row?.name ?? '').trim()
+    const pricePerKg = parsePrice(String(row?.pricePerKg ?? ''))
+    const minQuantity = index === 0 ? 1 : Math.floor(Number(String(row?.minQuantity ?? '').trim()))
+    if (!name) return `Dê um nome para a tabela de preço ${index + 1} (ex: Varejo, Atacado).`
+    if (!Number.isFinite(pricePerKg) || pricePerKg <= 0)
+      return `Preço por kg inválido na tabela "${name}". Exemplo: 18,50`
+    if (!Number.isFinite(minQuantity) || minQuantity < 1)
+      return `Quantidade mínima inválida na tabela "${name}". Use um número inteiro, ex: 10`
+    tiers.push({ name: name.slice(0, 40), pricePerKg, minQuantity })
+  }
+  if (tiers.length === 0) return 'Adicione pelo menos uma tabela de preço.'
+  if (tiers.length > MAX_TIERS) return `No máximo ${MAX_TIERS} tabelas de preço.`
+  const names = new Set(tiers.map((t) => t.name.toLowerCase()))
+  if (names.size !== tiers.length) return 'Cada tabela de preço precisa ter um nome diferente.'
+  const mins = new Set(tiers.map((t) => t.minQuantity))
+  if (mins.size !== tiers.length) return 'Duas tabelas não podem começar na mesma quantidade.'
+  return sortTiers(tiers)
+}
+
 function parse(values: ProductFormValues): ProductInput | string {
   const name = values.name?.trim()
   const description = values.description?.trim()
   const category = values.category?.trim()
-  const imageUrl = values.imageUrl?.trim()
-  const price = parsePrice(values.price)
+  const images = (Array.isArray(values.images) ? values.images : [])
+    .map((u) => String(u).trim())
+    .filter(Boolean)
+  const sizeOptions = splitOptions(values.sizeOptions)
+  const weight = splitOptions(values.weight)
+  const lengthOptions = splitOptions(values.lengthOptions)
 
   if (!name) return 'Informe o nome do produto.'
   if (!description) return 'Informe a descrição.'
   if (!category) return 'Informe a categoria.'
-  if (!imageUrl) return 'Envie uma foto do produto.'
-  if (!isAllowedImageUrl(imageUrl)) return 'Imagem inválida. Envie a foto novamente.'
-  if (!Number.isFinite(price) || price <= 0) return 'Preço inválido. Exemplo: 45,90'
+  if (images.length === 0) return 'Envie pelo menos uma foto do produto.'
+  if (images.length > MAX_IMAGES) return `No máximo ${MAX_IMAGES} fotos por produto.`
+  if (images.some((u) => !isAllowedImageUrl(u))) return 'Imagem inválida. Envie a foto novamente.'
+  if (new Set(images).size !== images.length) return 'A mesma foto aparece duas vezes.'
 
-  return {
-    name,
-    description,
-    category,
-    imageUrl,
-    price,
-    sizeOptions: splitOptions(values.sizeOptions),
-    weight: splitOptions(values.weight),
-    lengthOptions: splitOptions(values.lengthOptions)
+  let price: number
+  let priceTiers: PriceTier[] = []
+  if (values.priceMode === 'weight') {
+    const tiers = parseTiers(values.priceTiers)
+    if (typeof tiers === 'string') return tiers
+    priceTiers = tiers
+    if (!sizeOptions.length || !weight.length || !lengthOptions.length)
+      return 'Para calcular o preço por peso, preencha Tamanhos (larguras), Gramaturas e Metragens.'
+    for (const size of sizeOptions)
+      for (const w of weight)
+        for (const length of lengthOptions)
+          if (rollWeightKg({ size, weight: w, length }) === null)
+            return `Não consegui calcular o peso de "${size} × ${length} × ${w}". Use valores como 70cm, 100m e 20g/m².`
+    // Stored as the "a partir de" price, used for listing and as a fallback
+    price = startingPrice({ price: 0, priceTiers, sizeOptions, weight, lengthOptions })
+  } else {
+    price = parsePrice(values.price)
+    if (!Number.isFinite(price) || price <= 0) return 'Preço inválido. Exemplo: 45,90'
   }
+
+  return { name, description, category, images, price, priceTiers, sizeOptions, weight, lengthOptions }
 }
 
 // Deletes a blob we uploaded, unless some product still points to it.
@@ -106,7 +149,7 @@ export async function updateProduct(id: string, values: ProductFormValues): Prom
     if (!existing) return { ok: false, error: 'Produto não encontrado. Talvez já tenha sido excluído.' }
 
     await updateProductRow(id, product)
-    if (existing.imageUrl !== product.imageUrl) await deleteImageIfUnused(existing.imageUrl)
+    for (const url of existing.images) if (!product.images.includes(url)) await deleteImageIfUnused(url)
   } catch (error) {
     console.error('Erro ao atualizar produto:', error)
     return FAILED
@@ -121,7 +164,7 @@ export async function deleteProduct(id: string): Promise<ActionResult> {
   try {
     const deleted = await deleteProductRow(id)
     if (!deleted) return { ok: false, error: 'Produto não encontrado. Talvez já tenha sido excluído.' }
-    await deleteImageIfUnused(deleted.imageUrl)
+    for (const url of deleted.images) await deleteImageIfUnused(url)
   } catch (error) {
     console.error('Erro ao excluir produto:', error)
     return { ok: false, error: 'Não foi possível excluir agora. Tente novamente.' }

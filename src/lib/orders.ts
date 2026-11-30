@@ -4,45 +4,8 @@ import { neon } from '@neondatabase/serverless'
 // Orders are stored as one row each (customer + items as JSON) to keep the free-tier database cheap:
 // one INSERT per order, two small SELECTs when the admin opens the Pedidos page.
 
-export const ORDER_STATUSES = ['novo', 'em_contato', 'fechado', 'cancelado'] as const
-export type OrderStatus = (typeof ORDER_STATUSES)[number]
-
-export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
-  novo: 'Novo',
-  em_contato: 'Em contato',
-  fechado: 'Fechado',
-  cancelado: 'Cancelado'
-}
-
-export interface OrderCustomer {
-  name: string
-  phone?: string
-  email?: string
-  company?: string
-  document?: string
-  city?: string
-  notes?: string
-}
-
-export interface OrderItem {
-  productId: string
-  name: string
-  price: number
-  quantity: number
-  size?: string
-  weight?: string
-  length?: string
-}
-
-export interface Order {
-  id: number
-  createdAt: string
-  status: OrderStatus
-  customer: OrderCustomer
-  items: OrderItem[]
-  total: number
-  adminNote: string
-}
+export * from '@/lib/order-types'
+import type { Order, OrderCustomer, OrderItem, OrderStatus } from '@/lib/order-types'
 
 function sql() {
   const url = process.env.DATABASE_URL

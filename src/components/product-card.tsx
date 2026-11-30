@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import { Product } from '@/types/product'
 import { formatPrice } from '@/lib/format'
+import { hasVariablePrice, startingPrice } from '@/lib/pricing'
 import { ProductImage } from '@/components/product-image'
 
 function optionSummary(product: Product): string {
@@ -17,6 +18,7 @@ function optionSummary(product: Product): string {
 
 export function ProductCard({ product, priority = false }: { product: Product; priority?: boolean }) {
   const summary = optionSummary(product)
+  const variable = hasVariablePrice(product)
 
   return (
     <article className='group relative flex h-full flex-col overflow-hidden rounded-xl border bg-card shadow-sm transition-[box-shadow,transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background'>
@@ -51,8 +53,12 @@ export function ProductCard({ product, priority = false }: { product: Product; p
 
         <div className='mt-auto flex items-end justify-between gap-3 pt-3'>
           <div>
-            <span className='block text-xs text-muted-foreground'>Preço unitário</span>
-            <span className='text-xl font-bold tabular-nums text-primary'>{formatPrice(product.price)}</span>
+            <span className='block text-xs text-muted-foreground'>
+              {variable ? 'A partir de' : 'Preço unitário'}
+            </span>
+            <span className='text-xl font-bold tabular-nums text-primary'>
+              {formatPrice(startingPrice(product))}
+            </span>
           </div>
           <span
             aria-hidden='true'

@@ -9,11 +9,12 @@ import { SiteShell } from '@/components/site-shell'
 import { Button } from '@/components/ui/button'
 import { QuantityStepper } from '@/components/quantity-stepper'
 import { formatPrice } from '@/lib/format'
-import { cartTotal } from '@/lib/whatsapp'
+import { priceCart } from '@/lib/whatsapp'
 
 export default function CartPage() {
   const { items, itemCount, removeItem, updateQuantity } = useCartStore()
   const hydrated = useCartHydrated()
+  const priced = priceCart(items)
 
   if (!hydrated) {
     return (
@@ -79,10 +80,11 @@ export default function CartPage() {
 
         <div className='grid gap-8 lg:grid-cols-[1fr_360px]'>
           <ul className='space-y-4'>
-            {items.map((item) => {
+            {items.map((item, index) => {
               const key = cartLineKey(item)
+              const line = priced.lines[index]
               const options = [
-                item.size && { label: 'Tamanho', value: item.size },
+                item.size && { label: 'Largura', value: item.size },
                 item.weight && { label: 'Gramatura', value: item.weight },
                 item.length && { label: 'Metragem', value: item.length }
               ].filter(Boolean) as { label: string; value: string }[]
@@ -148,9 +150,10 @@ export default function CartPage() {
                       />
                       <div className='text-right'>
                         <p className='text-xs text-muted-foreground'>
-                          {item.quantity} × {formatPrice(item.price)}
+                          {item.quantity} × {formatPrice(line.unitPrice)}
+                          {line.tier ? ` · ${line.tier.name}` : ''}
                         </p>
-                        <p className='font-bold tabular-nums'>{formatPrice(item.price * item.quantity)}</p>
+                        <p className='font-bold tabular-nums'>{formatPrice(line.lineTotal)}</p>
                       </div>
                     </div>
                   </div>
@@ -174,7 +177,7 @@ export default function CartPage() {
                 <div className='flex items-baseline justify-between border-t pt-3'>
                   <dt className='font-semibold'>Total estimado</dt>
                   <dd className='text-2xl font-bold tabular-nums text-primary'>
-                    {formatPrice(cartTotal(items))}
+                    {formatPrice(priced.total)}
                   </dd>
                 </div>
               </dl>

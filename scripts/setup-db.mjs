@@ -28,6 +28,10 @@ await sql`
     updated_at     timestamptz NOT NULL DEFAULT now()
   )
 `
+// v2: photo gallery and price tables (additive, safe to re-run)
+await sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS images text[] NOT NULL DEFAULT '{}'`
+await sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS price_tiers jsonb NOT NULL DEFAULT '[]'`
+await sql`UPDATE products SET images = ARRAY[image_url] WHERE cardinality(images) = 0 AND image_url <> ''`
 console.log('Tabela "products" pronta.')
 
 await sql`

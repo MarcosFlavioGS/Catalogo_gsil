@@ -1,16 +1,25 @@
+import type { PriceTier } from '@/lib/pricing'
+
 export interface Product {
   id: string
   name: string
   description: string
+  /** Fixed unit price. Used when the product has no price tables (and as a fallback). */
   price: number
+  /** Price tables (Varejo, Atacado…) — when present, price = roll weight × R$/kg. See lib/pricing.ts */
+  priceTiers: PriceTier[]
   category: string
+  /** Cover image (always `images[0]`) */
   imageUrl: string
+  /** All product photos, cover first */
+  images: string[]
   sizeOptions?: string[]
   weight?: string[]
   lengthOptions?: string[]
 }
 
-export type ProductCart = Omit<Product, 'sizeOptions' | 'weight' | 'lengthOptions'> & {
+/** One cart line: a product with the chosen options. Prices are recomputed from `price`/`priceTiers`. */
+export type ProductCart = Omit<Product, 'sizeOptions' | 'weight' | 'lengthOptions' | 'images'> & {
   size: string
   weight: string
   length: string

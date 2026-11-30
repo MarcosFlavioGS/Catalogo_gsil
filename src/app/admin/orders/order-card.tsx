@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { formatPrice } from '@/lib/format'
 import { whatsappLink } from '@/lib/whatsapp'
-import type { Order, OrderStatus } from '@/lib/orders'
+import { DELIVERY_LABELS, formatAddress, type Order, type OrderStatus } from '@/lib/order-types'
 import { deleteOrder, updateOrder } from './actions'
 
 // Duplicated from lib/orders (server-only module) so this client component stays light
@@ -93,10 +93,10 @@ export function OrderCard({ order }: { order: Order }) {
 
         <div className='grid gap-4 md:grid-cols-2'>
           <div className='space-y-1 text-sm'>
-            <p className='font-semibold text-base'>{customer.name}</p>
-            {customer.company && <p>Empresa: {customer.company}</p>}
+            <p className='text-base font-semibold'>{customer.company || customer.name}</p>
             {customer.document && <p>CNPJ/CPF: {customer.document}</p>}
-            {customer.phone && <p>Telefone: {customer.phone}</p>}
+            {customer.company && <p>Contato: {customer.name}</p>}
+            {customer.phone && <p>WhatsApp: {customer.phone}</p>}
             {customer.email && (
               <p>
                 E-mail:{' '}
@@ -107,9 +107,15 @@ export function OrderCard({ order }: { order: Order }) {
                 </a>
               </p>
             )}
-            {customer.city && <p>Cidade: {customer.city}</p>}
+            {customer.delivery && (
+              <div className='mt-2 rounded bg-muted p-2'>
+                <p className='font-medium'>{DELIVERY_LABELS[customer.delivery]}</p>
+                {customer.address && <p className='whitespace-pre-line'>{formatAddress(customer.address)}</p>}
+              </div>
+            )}
+            {customer.city && !customer.address && <p>Cidade: {customer.city}</p>}
             {customer.notes && (
-              <p className='whitespace-pre-line rounded bg-muted p-2 mt-2'>Observações: {customer.notes}</p>
+              <p className='mt-2 whitespace-pre-line rounded bg-muted p-2'>Observações: {customer.notes}</p>
             )}
           </div>
 
@@ -125,6 +131,8 @@ export function OrderCard({ order }: { order: Order }) {
                     </span>
                     <span className='block text-muted-foreground'>
                       {[item.size, item.weight, item.length].filter(Boolean).join(' · ')}
+                      {item.tierName ? ` · ${item.tierName}` : ''}
+                      {` · ${item.quantity} × ${formatPrice(item.price)}`}
                     </span>
                   </span>
                   <span className='whitespace-nowrap'>{formatPrice(item.price * item.quantity)}</span>
