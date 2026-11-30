@@ -21,7 +21,8 @@ function toFormValues(product?: Product): ProductFormValues {
     price: product && !tiers.length ? priceToInput(product.price) : '',
     category: product?.category ?? '',
     images: product?.images ?? [],
-    priceMode: tiers.length ? 'weight' : 'fixed',
+    // New products start with price tables (how the store prices paper); existing fixed-price ones stay fixed
+    priceMode: tiers.length || !product ? 'weight' : 'fixed',
     priceTiers: tiers.length
       ? tiers.map((t) => ({
           name: t.name,
