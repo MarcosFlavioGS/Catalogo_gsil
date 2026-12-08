@@ -1,0 +1,8 @@
+{
+  "_help": "Developer credit shown in the site footer. Fill name and url to show it; set enabled to false to hide it. logoUrl: a file in /public (e.g. \"/credit-logo.png\") or a full https:// URL; leave empty for name only.",
+  "enabled": true,
+  "label": "Desenvolvido por",
+  "name": "",
+  "url": "",
+  "logoUrl": ""
+}

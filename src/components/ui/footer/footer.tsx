@@ -8,6 +8,7 @@ import { useSettings } from '@/components/settings-provider'
 import { WhatsAppIcon } from '@/components/whatsapp'
 import { whatsappLink } from '@/lib/whatsapp'
 import { formatPhoneDisplay } from '@/lib/phone'
+import { siteCredit } from '@/config/site-credit'
 
 const Footer: FunctionComponent = () => {
   const settings = useSettings()
@@ -128,10 +129,37 @@ const Footer: FunctionComponent = () => {
       </div>
 
       <div className='border-t border-white/10'>
-        <div className='container mx-auto flex flex-col gap-2 px-4 py-5 text-xs text-ink-foreground/65 sm:flex-row sm:items-center sm:justify-between'>
+        <div className='container mx-auto flex flex-col gap-2 px-4 pb-24 pt-5 text-xs sm:pb-5 sm:pr-24 text-ink-foreground/65 sm:flex-row sm:items-center sm:justify-between'>
           <p>
             &copy; {new Date().getFullYear()} {settings.companyName}. Todos os direitos reservados.
           </p>
+          {siteCredit && (
+            <a
+              href={siteCredit.url}
+              target='_blank'
+              rel='noopener'
+              className='group inline-flex items-center gap-2 rounded-md hover:text-ink-foreground sm:order-none'>
+              {siteCredit.label && <span>{siteCredit.label}</span>}
+              {siteCredit.logoUrl && (
+                <Image
+                  src={siteCredit.logoUrl}
+                  alt=''
+                  width={20}
+                  height={20}
+                  unoptimized
+                  className='h-5 w-5 rounded-sm object-contain'
+                />
+              )}
+              <span className='font-semibold text-ink-foreground/85 group-hover:underline'>
+                {siteCredit.name}
+              </span>
+              <ExternalLink
+                className='h-3 w-3'
+                aria-hidden='true'
+              />
+              <span className='sr-only'>(abre em nova aba)</span>
+            </a>
+          )}
           <Link
             href='/admin'
             className='hover:text-ink-foreground hover:underline'>
