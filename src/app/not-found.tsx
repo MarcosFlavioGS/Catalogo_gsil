@@ -1,3 +1,4 @@
+// 404 page.
 import Link from 'next/link'
 import { SiteShell } from '@/components/site-shell'
 import { Button } from '@/components/ui/button'

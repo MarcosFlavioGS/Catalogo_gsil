@@ -1,5 +1,8 @@
 'use client'
 
+// One order in the admin list: customer, delivery/address, items with table/discount, status, note,
+// "Chamar no WhatsApp" and delete.
+
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'

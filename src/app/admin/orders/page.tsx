@@ -1,3 +1,4 @@
+// Admin → Pedidos: orders filtered by status, 30 per page, with counts per status.
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { ORDER_STATUSES, ORDER_STATUS_LABELS, OrderStatus, listOrders } from '@/lib/orders'

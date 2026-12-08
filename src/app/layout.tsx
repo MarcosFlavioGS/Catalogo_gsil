@@ -1,3 +1,4 @@
+// Root layout: loads site settings once (metadata + SettingsProvider), mounts the cart hydrator and toasts.
 import type { Metadata, Viewport } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
 import './globals.css'

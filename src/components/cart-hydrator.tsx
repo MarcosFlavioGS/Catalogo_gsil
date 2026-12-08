@@ -1,5 +1,7 @@
 'use client'
 
+// Rehydrates the persisted cart after mount (the store uses skipHydration).
+
 import { useEffect } from 'react'
 import useCartStore from '@/app/store'
 

@@ -1,3 +1,4 @@
+// Public "Contato" page with WhatsApp, e-mail and address from site settings.
 import type { Metadata } from 'next'
 import { ExternalLink, Mail, MapPin } from 'lucide-react'
 import { SiteShell } from '@/components/site-shell'

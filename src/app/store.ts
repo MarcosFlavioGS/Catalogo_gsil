@@ -1,3 +1,5 @@
+// Cart store (Zustand), persisted in localStorage "gsil-cart". A line is unique per
+// product id + size + weight + length (cartLineKey). Hydrated by <CartHydrator /> to avoid SSR mismatch.
 import { ProductCart } from '@/types/product'
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'

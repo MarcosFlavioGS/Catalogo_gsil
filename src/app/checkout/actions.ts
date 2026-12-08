@@ -1,5 +1,8 @@
 'use server'
 
+// placeOrder server action: validates the customer, recomputes every price on the server, saves the
+// order and returns the priced lines used to build the WhatsApp message. See docs/features/orders-checkout.md.
+
 import { getProducts } from '@/lib/db'
 import { OrderItem, insertOrder } from '@/lib/orders'
 import { OrderAddress, OrderCustomer } from '@/lib/order-types'

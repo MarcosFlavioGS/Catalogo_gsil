@@ -1,3 +1,4 @@
+// Product page (server): loads the product and related products, 404 when missing.
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'

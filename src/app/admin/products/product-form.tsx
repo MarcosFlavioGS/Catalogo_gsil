@@ -1,5 +1,8 @@
 'use client'
 
+// Create/edit product form shared by the new and edit pages. Holds the form state, warns about
+// duplicated options and submits to createProduct/updateProduct.
+
 import { useEffect, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'

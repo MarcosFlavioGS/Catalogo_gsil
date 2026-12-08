@@ -1,5 +1,7 @@
 'use client'
 
+// Entrega/Retirada choice and the address fields, with CEP autofill from ViaCEP (browser-side).
+
 import { useRef, useState } from 'react'
 import { Truck, Store } from 'lucide-react'
 import { Input } from '@/components/ui/input'

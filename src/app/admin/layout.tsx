@@ -1,3 +1,4 @@
+// Admin shell: re-checks the session (middleware is the first guard) and renders the admin top bar.
 import Link from 'next/link'
 import { Header } from '@/components/ui/header/header'
 import Footer from '@/components/ui/footer/footer'

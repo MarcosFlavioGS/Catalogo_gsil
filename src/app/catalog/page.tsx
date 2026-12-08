@@ -1,3 +1,4 @@
+// Public catalog page (also rendered at "/"). Reads products and settings through the cache.
 import Link from 'next/link'
 import { ArrowDown, ClipboardList, ShoppingCart, Send } from 'lucide-react'
 import { getProducts } from '@/lib/db'

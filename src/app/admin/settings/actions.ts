@@ -1,5 +1,8 @@
 'use server'
 
+// Server action that saves the editable site texts (Admin → Textos do site). Validates the WhatsApp
+// number (55 + DDD + number) and returns the normalized values.
+
 import { revalidatePath, revalidateTag } from 'next/cache'
 import { isAdmin } from '@/lib/session'
 import { SETTINGS_CACHE_TAG, saveSettings } from '@/lib/settings'

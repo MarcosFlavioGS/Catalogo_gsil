@@ -1,5 +1,7 @@
 'use client'
 
+// Form for every field in SETTINGS_FIELDS (src/lib/site-settings.ts).
+
 import { useEffect, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'

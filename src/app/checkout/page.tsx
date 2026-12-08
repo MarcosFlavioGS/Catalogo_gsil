@@ -1,5 +1,9 @@
 'use client'
 
+// Checkout: customer form (remembered in localStorage "gsil-customer"), saves the order, then opens
+// WhatsApp with the full order message. The WhatsApp window is opened before the await so popups
+// are not blocked; if saving fails or is slow (>6s) the customer still goes to WhatsApp.
+
 import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'

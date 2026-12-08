@@ -1,5 +1,9 @@
 'use server'
 
+// Server actions for products: create, update, delete, and discard an uploaded image.
+// Every action re-checks the admin session, validates the form (options, price tables, tubete, discounts),
+// stores price = startingPrice(...) and revalidates the catalog cache. See docs/features/pricing.md.
+
 import { revalidatePath, revalidateTag } from 'next/cache'
 import { del } from '@vercel/blob'
 import {

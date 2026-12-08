@@ -1,5 +1,7 @@
 'use client'
 
+// React context with the site settings for client components.
+
 import { createContext, useContext } from 'react'
 import { DEFAULT_SETTINGS, SiteSettings } from '@/lib/site-settings'
 

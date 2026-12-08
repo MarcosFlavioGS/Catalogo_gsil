@@ -1,5 +1,7 @@
 'use client'
 
+// Accessible − / + quantity input.
+
 import { Minus, Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 

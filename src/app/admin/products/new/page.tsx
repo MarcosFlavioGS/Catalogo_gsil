@@ -1,3 +1,4 @@
+// Admin → new product (ProductForm with weight pricing on by default).
 import { getCategories } from '@/lib/db'
 import { ProductForm } from '../product-form'
 

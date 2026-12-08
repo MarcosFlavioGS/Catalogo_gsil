@@ -1,3 +1,4 @@
+// Session helpers for server code: isAdmin() reads the cookie, requireAdmin() throws when logged out.
 import 'server-only'
 import { cookies } from 'next/headers'
 import { SESSION_COOKIE, verifySessionToken } from '@/lib/auth'

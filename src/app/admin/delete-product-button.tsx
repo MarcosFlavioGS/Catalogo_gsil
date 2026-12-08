@@ -1,5 +1,7 @@
 'use client'
 
+// Delete button on the admin product list, with a confirmation step.
+
 import { useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'

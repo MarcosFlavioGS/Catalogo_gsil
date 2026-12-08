@@ -1,5 +1,7 @@
 'use client'
 
+// Client-side search and category filter over the product list.
+
 import { useMemo, useState } from 'react'
 import { PackageSearch, Search, X } from 'lucide-react'
 import { Product } from '@/types/product'

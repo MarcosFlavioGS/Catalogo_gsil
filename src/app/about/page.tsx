@@ -1,3 +1,4 @@
+// Public "Sobre nós" page. Texts come from the editable site settings (Admin → Textos do site).
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import Image from 'next/image'

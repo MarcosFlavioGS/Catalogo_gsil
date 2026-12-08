@@ -1,5 +1,7 @@
 'use client'
 
+// Cart page. Prices come from priceCart(), so the price table follows the total quantity per product.
+
 import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowLeft, ArrowRight, ShoppingCart, Trash2 } from 'lucide-react'

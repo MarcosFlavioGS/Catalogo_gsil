@@ -1,5 +1,7 @@
 'use client'
 
+// Radio group rendered as clickable chips (product options: largura, gramatura, metragem).
+
 import { Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
 

@@ -1,3 +1,4 @@
+// Admin login page (/login?from=/admin/...).
 import { Header } from '@/components/ui/header/header'
 import Footer from '@/components/ui/footer/footer'
 import { LoginForm } from './login-form'

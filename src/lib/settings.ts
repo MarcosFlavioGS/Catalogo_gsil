@@ -1,3 +1,4 @@
+// Reads/saves the editable site texts (site_settings table, one row), cached with tag "settings".
 import 'server-only'
 import { neon } from '@neondatabase/serverless'
 import { unstable_cache } from 'next/cache'

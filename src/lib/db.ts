@@ -1,3 +1,5 @@
+// Products in Neon Postgres: row mapping, cached reads (tag "products", 5 min) and writes.
+// Schema and migrations: scripts/setup-db.mjs. See docs/data/database.md.
 import 'server-only'
 import { neon } from '@neondatabase/serverless'
 import { unstable_cache } from 'next/cache'

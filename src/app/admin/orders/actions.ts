@@ -1,5 +1,7 @@
 'use server'
 
+// Server actions for orders: change status, save the internal note, delete. Admin only.
+
 import { isAdmin } from '@/lib/session'
 import { ORDER_STATUSES, OrderStatus, deleteOrderRow, updateOrderRow } from '@/lib/orders'
 import type { ActionResult } from '../actions'

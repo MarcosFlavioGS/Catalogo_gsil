@@ -1,3 +1,4 @@
+// Product (as stored/served) and ProductCart (one cart line with the chosen options).
 import type { PriceTier } from '@/lib/pricing'
 
 export interface Product {

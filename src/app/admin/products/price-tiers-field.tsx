@@ -1,5 +1,8 @@
 'use client'
 
+// Price section for "by weight" products: price tables (Varejo/Atacado…), tubete kg per width,
+// discount % per metragem and a live preview of every combination. Formula in src/lib/pricing.ts.
+
 import { Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'

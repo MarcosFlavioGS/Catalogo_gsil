@@ -1,3 +1,4 @@
+// Admin → edit an existing product (reuses ProductForm).
 import { notFound } from 'next/navigation'
 import { findProductUncached, getCategories } from '@/lib/db'
 import { ProductForm } from '../../product-form'

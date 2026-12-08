@@ -1,5 +1,8 @@
 'use client'
 
+// Product page (client): gallery, option chips, price tables with "leve mais X" hint, weight
+// (paper + tubete), metragem discount and add to cart.
+
 import Link from 'next/link'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'

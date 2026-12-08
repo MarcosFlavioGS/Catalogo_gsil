@@ -1,5 +1,7 @@
 'use client'
 
+// WhatsApp icon and the floating WhatsApp button.
+
 import { useSettings } from '@/components/settings-provider'
 import { whatsappLink } from '@/lib/whatsapp'
 import { cn } from '@/lib/utils'

@@ -1,3 +1,4 @@
+// Product card in the catalog, showing "A partir de" when the price varies.
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import { Product } from '@/types/product'

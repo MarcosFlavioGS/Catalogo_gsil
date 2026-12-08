@@ -1,5 +1,7 @@
 'use server'
 
+// Login/logout server actions. Wrong passwords wait 1s; the redirect target is limited to /admin paths.
+
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { SESSION_COOKIE, SESSION_MAX_AGE, createSessionToken, safeEqual } from '@/lib/auth'

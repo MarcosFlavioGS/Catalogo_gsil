@@ -1,3 +1,4 @@
+// Admin → Textos do site.
 import { getSettings } from '@/lib/settings'
 import { SettingsForm } from './settings-form'
 

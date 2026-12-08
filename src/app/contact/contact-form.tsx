@@ -1,5 +1,7 @@
 'use client'
 
+// Contact form: nothing is stored, it just opens WhatsApp with the typed message.
+
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'

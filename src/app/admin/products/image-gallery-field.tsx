@@ -1,5 +1,8 @@
 'use client'
 
+// Photo gallery field: up to MAX_IMAGES photos, resized in the browser to 1600px JPEG and uploaded
+// straight to Vercel Blob (token from /api/upload). Photos can be reordered; the first is the cover.
+
 import { useRef, useState } from 'react'
 import Image from 'next/image'
 import { upload } from '@vercel/blob/client'
