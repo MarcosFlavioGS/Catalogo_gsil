@@ -2,7 +2,7 @@
 
 import { ProductCart } from '@/types/product'
 import { formatPrice } from '@/lib/format'
-import { formatKg, priceLines } from '@/lib/pricing'
+import { ChosenOptions, PricedLine, formatKg, formatPct, priceLines } from '@/lib/pricing'
 import { SiteSettings, normalizePhone } from '@/lib/site-settings'
 import { DELIVERY_LABELS, OrderCustomer, formatAddress } from '@/lib/order-types'
 
@@ -31,7 +31,33 @@ export interface MessageLine {
   lineTotal: number
   tierName?: string
   pricePerKg?: number
+  /** Total roll weight (paper + tubete) */
   weightKg?: number
+  tubeKg?: number
+  discountPct?: number
+}
+
+const round3 = (n: number | undefined) => (n === undefined ? undefined : Math.round(n * 1000) / 1000)
+
+/** Turns a priced cart line into what the message (and the saved order) records. */
+export function toMessageLine<T extends ChosenOptions & { quantity: number }>(
+  line: PricedLine<T>,
+  name: string
+): MessageLine {
+  return {
+    name,
+    quantity: line.item.quantity,
+    size: line.item.size || undefined,
+    weight: line.item.weight || undefined,
+    length: line.item.length || undefined,
+    unitPrice: line.unitPrice,
+    lineTotal: line.lineTotal,
+    tierName: line.tier?.name,
+    pricePerKg: line.tier?.pricePerKg,
+    weightKg: round3(line.weightKg),
+    tubeKg: line.tubeKg ? round3(line.tubeKg) : undefined,
+    discountPct: line.discountPct || undefined
+  }
 }
 
 export function buildOrderMessage(
@@ -52,8 +78,10 @@ export function buildOrderMessage(
     if (line.tierName)
       out.push(
         `   • Tabela: ${line.tierName}${line.pricePerKg ? ` (${formatPrice(line.pricePerKg)}/kg)` : ''}` +
-          (line.weightKg ? ` · ${formatKg(line.weightKg)} por bobina` : '')
+          (line.weightKg ? ` · ${formatKg(line.weightKg)} por bobina` : '') +
+          (line.tubeKg ? ` (com tubete ${formatKg(line.tubeKg)})` : '')
       )
+    if (line.discountPct) out.push(`   • Desconto da metragem: ${formatPct(line.discountPct)}`)
     out.push(`   • Preço unitário: ${formatPrice(line.unitPrice)} · Subtotal: ${formatPrice(line.lineTotal)}`)
     out.push('')
   })

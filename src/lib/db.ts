@@ -21,6 +21,8 @@ interface ProductRow {
   image_url: string
   images: string[] | null
   price_tiers: PriceTier[] | null
+  tube_weights: Record<string, number> | null
+  length_discounts: Record<string, number> | null
   size_options: string[] | null
   weight: string[] | null
   length_options: string[] | null
@@ -36,6 +38,8 @@ function toProduct(row: ProductRow): Product {
     imageUrl: row.images?.[0] ?? row.image_url,
     images: row.images?.length ? row.images : row.image_url ? [row.image_url] : [],
     priceTiers: sortTiers(row.price_tiers ?? []),
+    tubeWeights: row.tube_weights ?? {},
+    lengthDiscounts: row.length_discounts ?? {},
     sizeOptions: row.size_options ?? [],
     weight: row.weight ?? [],
     lengthOptions: row.length_options ?? []
@@ -64,9 +68,10 @@ export type ProductInput = Omit<Product, 'id' | 'imageUrl'>
 
 export async function insertProduct(id: string, p: ProductInput): Promise<void> {
   await sql()`
-    INSERT INTO products (id, name, description, price, category, image_url, images, price_tiers, size_options, weight, length_options)
+    INSERT INTO products (id, name, description, price, category, image_url, images, price_tiers, tube_weights, length_discounts, size_options, weight, length_options)
     VALUES (${id}, ${p.name}, ${p.description}, ${p.price}, ${p.category}, ${p.images[0] ?? ''}, ${p.images},
-            ${JSON.stringify(p.priceTiers)}::jsonb,
+            ${JSON.stringify(p.priceTiers)}::jsonb, ${JSON.stringify(p.tubeWeights)}::jsonb,
+            ${JSON.stringify(p.lengthDiscounts)}::jsonb,
             ${p.sizeOptions ?? []}, ${p.weight ?? []}, ${p.lengthOptions ?? []})
   `
 }
@@ -81,6 +86,8 @@ export async function updateProductRow(id: string, p: ProductInput): Promise<voi
       image_url = ${p.images[0] ?? ''},
       images = ${p.images},
       price_tiers = ${JSON.stringify(p.priceTiers)}::jsonb,
+      tube_weights = ${JSON.stringify(p.tubeWeights)}::jsonb,
+      length_discounts = ${JSON.stringify(p.lengthDiscounts)}::jsonb,
       size_options = ${p.sizeOptions ?? []},
       weight = ${p.weight ?? []},
       length_options = ${p.lengthOptions ?? []},

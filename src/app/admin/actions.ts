@@ -14,7 +14,16 @@ import {
 import { isAdmin } from '@/lib/session'
 import { parsePrice, splitOptions } from '@/lib/format'
 import { MAX_IMAGES, isAllowedImageUrl, isBlobUrl } from '@/lib/images'
-import { MAX_TIERS, PriceTier, rollWeightKg, sortTiers, startingPrice } from '@/lib/pricing'
+import {
+  MAX_LENGTH_DISCOUNT,
+  MAX_TIERS,
+  PriceTier,
+  duplicateOptions,
+  parseLocaleNumber,
+  rollWeightKg,
+  sortTiers,
+  startingPrice
+} from '@/lib/pricing'
 
 export interface ProductFormValues {
   name: string
@@ -26,6 +35,10 @@ export interface ProductFormValues {
   /** 'fixed' = one price per unit · 'weight' = price tables in R$/kg */
   priceMode: 'fixed' | 'weight'
   priceTiers: { name: string; pricePerKg: string; minQuantity: string }[]
+  /** Tubete weight in kg, as typed ("0,15"), keyed by width option */
+  tubeWeights: Record<string, string>
+  /** Discount % as typed ("5"), keyed by length option */
+  lengthDiscounts: Record<string, string>
   sizeOptions: string
   weight: string
   lengthOptions: string
@@ -84,9 +97,20 @@ function parse(values: ProductFormValues): ProductInput | string {
   if (images.length > MAX_IMAGES) return `No máximo ${MAX_IMAGES} fotos por produto.`
   if (images.some((u) => !isAllowedImageUrl(u))) return 'Imagem inválida. Envie a foto novamente.'
   if (new Set(images).size !== images.length) return 'A mesma foto aparece duas vezes.'
+  for (const [label, list] of [
+    ['Larguras', sizeOptions],
+    ['Gramaturas', weight],
+    ['Metragens', lengthOptions]
+  ] as const) {
+    const dupes = duplicateOptions(list)
+    if (dupes.length)
+      return `Em ${label}, "${dupes.join('", "')}" aparece mais de uma vez. Remova a repetição.`
+  }
 
   let price: number
   let priceTiers: PriceTier[] = []
+  const tubeWeights: Record<string, number> = {}
+  const lengthDiscounts: Record<string, number> = {}
   if (values.priceMode === 'weight') {
     const tiers = parseTiers(values.priceTiers)
     if (typeof tiers === 'string') return tiers
@@ -97,15 +121,52 @@ function parse(values: ProductFormValues): ProductInput | string {
       for (const w of weight)
         for (const length of lengthOptions)
           if (rollWeightKg({ size, weight: w, length }) === null)
-            return `Não consegui calcular o peso de "${size} × ${length} × ${w}". Use valores como 70cm, 100m e 20g/m².`
+            return `Não consegui calcular o peso de "${size} × ${length} × ${w}". Use valores como 70cm, 100mtrs e 20g/m².`
+    for (const size of sizeOptions) {
+      const raw = String(values.tubeWeights?.[size] ?? '').trim()
+      if (!raw) continue
+      const kg = parseLocaleNumber(raw)
+      if (kg === null || kg > 50) return `Peso do tubete inválido para ${size}. Use kg, ex: 0,15`
+      if (kg > 0) tubeWeights[size] = kg
+    }
+    for (const length of lengthOptions) {
+      const raw = String(values.lengthDiscounts?.[length] ?? '')
+        .replace('%', '')
+        .trim()
+      if (!raw) continue
+      const pct = parseLocaleNumber(raw)
+      if (pct === null || pct > MAX_LENGTH_DISCOUNT)
+        return `Desconto inválido para ${length}. Use um número de 0 a ${MAX_LENGTH_DISCOUNT}, ex: 5`
+      if (pct > 0) lengthDiscounts[length] = pct
+    }
     // Stored as the "a partir de" price, used for listing and as a fallback
-    price = startingPrice({ price: 0, priceTiers, sizeOptions, weight, lengthOptions })
+    price = startingPrice({
+      price: 0,
+      priceTiers,
+      tubeWeights,
+      lengthDiscounts,
+      sizeOptions,
+      weight,
+      lengthOptions
+    })
   } else {
     price = parsePrice(values.price)
     if (!Number.isFinite(price) || price <= 0) return 'Preço inválido. Exemplo: 45,90'
   }
 
-  return { name, description, category, images, price, priceTiers, sizeOptions, weight, lengthOptions }
+  return {
+    name,
+    description,
+    category,
+    images,
+    price,
+    priceTiers,
+    tubeWeights,
+    lengthDiscounts,
+    sizeOptions,
+    weight,
+    lengthOptions
+  }
 }
 
 // Deletes a blob we uploaded, unless some product still points to it.

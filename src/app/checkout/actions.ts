@@ -4,7 +4,7 @@ import { getProducts } from '@/lib/db'
 import { OrderItem, insertOrder } from '@/lib/orders'
 import { OrderAddress, OrderCustomer } from '@/lib/order-types'
 import { priceLines } from '@/lib/pricing'
-import type { MessageLine } from '@/lib/whatsapp'
+import { type MessageLine, toMessageLine } from '@/lib/whatsapp'
 import { validateCustomer } from './validation'
 
 export interface CheckoutItem {
@@ -86,18 +86,9 @@ export async function placeOrder(
     return { ok: false, error: 'Os produtos do carrinho não estão mais disponíveis.', invalid: true }
 
   const priced = priceLines(valid, (line) => products.get(line.id)!)
-  const lines: MessageLine[] = priced.lines.map(({ item, unitPrice, lineTotal, tier, weightKg }) => ({
-    name: products.get(item.id)!.name,
-    quantity: item.quantity,
-    size: item.size || undefined,
-    weight: item.weight || undefined,
-    length: item.length || undefined,
-    unitPrice,
-    lineTotal,
-    tierName: tier?.name,
-    pricePerKg: tier?.pricePerKg,
-    weightKg: weightKg !== undefined ? Math.round(weightKg * 1000) / 1000 : undefined
-  }))
+  const lines: MessageLine[] = priced.lines.map((line) =>
+    toMessageLine(line, products.get(line.item.id)!.name)
+  )
   const items: OrderItem[] = lines.map((l, i) => ({
     productId: valid[i].id,
     name: l.name,
@@ -108,7 +99,9 @@ export async function placeOrder(
     length: l.length,
     tierName: l.tierName,
     pricePerKg: l.pricePerKg,
-    weightKg: l.weightKg
+    weightKg: l.weightKg,
+    tubeKg: l.tubeKg,
+    discountPct: l.discountPct
   }))
 
   try {

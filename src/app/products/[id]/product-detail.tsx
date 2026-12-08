@@ -17,7 +17,16 @@ import { useSettings } from '@/components/settings-provider'
 import { Product, ProductCart } from '@/types/product'
 import { cn } from '@/lib/utils'
 import { formatPrice } from '@/lib/format'
-import { formatKg, hasPriceTables, rollWeightKg, sortTiers, unitPrice } from '@/lib/pricing'
+import {
+  formatKg,
+  formatPct,
+  hasPriceTables,
+  lengthDiscountPct,
+  priceWithTier,
+  rollWeightKg,
+  sortTiers,
+  unitPrice
+} from '@/lib/pricing'
 import { whatsappLink } from '@/lib/whatsapp'
 
 function Gallery({ images, name }: { images: string[]; name: string }) {
@@ -84,6 +93,11 @@ export function ProductDetail({ product }: { product: Product }) {
   const tiers = hasPriceTables(product) ? sortTiers(product.priceTiers) : []
   const weightKg = rollWeightKg(options)
   const nextTier = tiers.find((t) => t.minQuantity > totalQuantity)
+  const lengthDiscounts = tiers.length
+    ? (product.lengthOptions ?? [])
+        .map((l) => [l, lengthDiscountPct(product, l)] as const)
+        .filter(([, pct]) => pct > 0)
+    : []
 
   const handleAddToCart = () => {
     const productCart: ProductCart = {
@@ -92,6 +106,8 @@ export function ProductDetail({ product }: { product: Product }) {
       description: product.description,
       price: product.price,
       priceTiers: product.priceTiers,
+      tubeWeights: product.tubeWeights,
+      lengthDiscounts: product.lengthDiscounts,
       category: product.category,
       imageUrl: product.imageUrl,
       size: selectedSize,
@@ -134,8 +150,16 @@ export function ProductDetail({ product }: { product: Product }) {
           {price.weightKg !== undefined && (
             <p className='text-sm text-muted-foreground'>
               Peso aproximado da bobina: {formatKg(price.weightKg)}
+              {price.tubeKg
+                ? ` (papel ${formatKg(price.paperKg ?? 0)} + tubete ${formatKg(price.tubeKg)})`
+                : ''}
             </p>
           )}
+          {price.discountPct ? (
+            <p className='inline-flex rounded-full bg-green-100 px-2.5 py-0.5 text-sm font-medium text-green-800'>
+              {formatPct(price.discountPct)} de desconto nesta metragem
+            </p>
+          ) : null}
           {product.description && (
             <p className='whitespace-pre-line text-base leading-relaxed text-muted-foreground'>
               {product.description}
@@ -171,6 +195,12 @@ export function ProductDetail({ product }: { product: Product }) {
               onChange={setSelectedLength}
             />
           )}
+          {lengthDiscounts.length > 0 && (
+            <p className='-mt-3 text-sm text-muted-foreground'>
+              Desconto por metragem:{' '}
+              {lengthDiscounts.map(([length, pct]) => `${length} −${formatPct(pct)}`).join(' · ')}
+            </p>
+          )}
 
           {tiers.length > 0 && weightKg !== null && (
             <div className='space-y-2.5'>
@@ -197,7 +227,7 @@ export function ProductDetail({ product }: { product: Product }) {
                         </span>
                       </span>
                       <span className={cn('font-bold tabular-nums', active && 'text-primary')}>
-                        {formatPrice(Math.round(weightKg * tier.pricePerKg * 100) / 100)}
+                        {formatPrice(priceWithTier(product, options, tier)?.unitPrice ?? 0)}
                       </span>
                     </li>
                   )
@@ -207,7 +237,7 @@ export function ProductDetail({ product }: { product: Product }) {
                 <p className='text-sm text-muted-foreground'>
                   Leve mais {nextTier.minQuantity - totalQuantity} e pague{' '}
                   <strong className='text-foreground'>
-                    {formatPrice(Math.round(weightKg * nextTier.pricePerKg * 100) / 100)}
+                    {formatPrice(priceWithTier(product, options, nextTier)?.unitPrice ?? 0)}
                   </strong>{' '}
                   cada (tabela {nextTier.name}).
                 </p>

@@ -8,6 +8,10 @@ export interface Product {
   price: number
   /** Price tables (Varejo, Atacado…) — when present, price = roll weight × R$/kg. See lib/pricing.ts */
   priceTiers: PriceTier[]
+  /** Tubete weight in kg per width option, added to the roll weight ("70cm" → 0.14) */
+  tubeWeights: Record<string, number>
+  /** Discount % per length option, applied on top of the price table ("300mtrs" → 5) */
+  lengthDiscounts: Record<string, number>
   category: string
   /** Cover image (always `images[0]`) */
   imageUrl: string

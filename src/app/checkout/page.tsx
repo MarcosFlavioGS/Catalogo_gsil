@@ -12,7 +12,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { WhatsAppIcon } from '@/components/whatsapp'
 import { useSettings } from '@/components/settings-provider'
-import { MessageLine, buildOrderMessage, priceCart, whatsappLink } from '@/lib/whatsapp'
+import { MessageLine, buildOrderMessage, priceCart, toMessageLine, whatsappLink } from '@/lib/whatsapp'
 import { formatPrice } from '@/lib/format'
 import type { DeliveryMethod, OrderAddress, OrderCustomer } from '@/lib/order-types'
 import { placeOrder } from './actions'
@@ -140,18 +140,7 @@ export default function CheckoutPage() {
     // The server recomputes the prices; if saving fails or is slow, the customer still goes to
     // WhatsApp with the prices calculated here — never lose the sale.
     let orderId: number | null = null
-    let lines: MessageLine[] = priced.lines.map(({ item, unitPrice, lineTotal, tier, weightKg }) => ({
-      name: item.name,
-      quantity: item.quantity,
-      size: item.size,
-      weight: item.weight,
-      length: item.length,
-      unitPrice,
-      lineTotal,
-      tierName: tier?.name,
-      pricePerKg: tier?.pricePerKg,
-      weightKg
-    }))
+    let lines: MessageLine[] = priced.lines.map((line) => toMessageLine(line, line.item.name))
     let total = priced.total
     try {
       const result = await withTimeout(

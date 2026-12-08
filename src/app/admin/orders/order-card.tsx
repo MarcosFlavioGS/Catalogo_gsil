@@ -132,6 +132,7 @@ export function OrderCard({ order }: { order: Order }) {
                     <span className='block text-muted-foreground'>
                       {[item.size, item.weight, item.length].filter(Boolean).join(' · ')}
                       {item.tierName ? ` · ${item.tierName}` : ''}
+                      {item.discountPct ? ` · −${item.discountPct}% metragem` : ''}
                       {` · ${item.quantity} × ${formatPrice(item.price)}`}
                     </span>
                   </span>

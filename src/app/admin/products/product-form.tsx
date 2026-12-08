@@ -9,9 +9,17 @@ import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
 import { Product } from '@/types/product'
 import { priceToInput, splitOptions } from '@/lib/format'
+import { duplicateOptions } from '@/lib/pricing'
 import { ProductFormValues, createProduct, discardUpload, updateProduct } from '../actions'
 import { ImageGalleryField } from './image-gallery-field'
 import { PriceTiersField } from './price-tiers-field'
+
+/** { "70cm": 0.15 } → { "70cm": "0,15" } for the inputs */
+function toText(map: Record<string, number> | undefined): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(map ?? {}).map(([k, v]) => [k, v.toLocaleString('pt-BR', { maximumFractionDigits: 3 })])
+  )
+}
 
 function toFormValues(product?: Product): ProductFormValues {
   const tiers = product?.priceTiers ?? []
@@ -32,7 +40,9 @@ function toFormValues(product?: Product): ProductFormValues {
       : [{ name: 'Varejo', pricePerKg: '', minQuantity: '1' }],
     sizeOptions: product?.sizeOptions?.join('\n') ?? '',
     weight: product?.weight?.join('\n') ?? '',
-    lengthOptions: product?.lengthOptions?.join('\n') ?? ''
+    lengthOptions: product?.lengthOptions?.join('\n') ?? '',
+    tubeWeights: toText(product?.tubeWeights),
+    lengthDiscounts: toText(product?.lengthDiscounts)
   }
 }
 
@@ -52,6 +62,7 @@ function OptionsField({
   onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => void
 }) {
   const options = splitOptions(value)
+  const dupes = duplicateOptions(options)
   return (
     <div className='space-y-2'>
       <Label htmlFor={id}>{label}</Label>
@@ -74,6 +85,13 @@ function OptionsField({
             </Badge>
           ))}
         </div>
+      )}
+      {dupes.length > 0 && (
+        <p
+          role='alert'
+          className='text-sm text-destructive'>
+          &quot;{dupes.join('", "')}&quot; aparece mais de uma vez. Remova a repetição.
+        </p>
       )}
     </div>
   )
@@ -280,6 +298,10 @@ export function ProductForm({ product, categories }: { product?: Product; catego
           <PriceTiersField
             rows={values.priceTiers}
             onChange={(rows) => set('priceTiers', rows)}
+            tubeWeights={values.tubeWeights}
+            onTubeWeightsChange={(v) => set('tubeWeights', v)}
+            lengthDiscounts={values.lengthDiscounts}
+            onLengthDiscountsChange={(v) => set('lengthDiscounts', v)}
             sizeOptions={values.sizeOptions}
             weightOptions={values.weight}
             lengthOptions={values.lengthOptions}

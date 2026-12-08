@@ -58,7 +58,11 @@ export interface OrderItem {
   /** Price table that applied, e.g. "Atacado" */
   tierName?: string
   pricePerKg?: number
+  /** Total roll weight, paper + tubete */
   weightKg?: number
+  tubeKg?: number
+  /** Metragem discount applied, in % */
+  discountPct?: number
 }
 
 export interface Order {
