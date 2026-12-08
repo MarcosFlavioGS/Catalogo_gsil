@@ -1,19 +1,48 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
   <title>MFDev</title>
   <defs>
+    <!-- background: indigo → violet → a hint of magenta -->
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#4F46E5"/>
-      <stop offset="1" stop-color="#7C3AED"/>
+      <stop offset="0" stop-color="#4338CA"/>
+      <stop offset="0.55" stop-color="#6D28D9"/>
+      <stop offset="1" stop-color="#A21CAF"/>
     </linearGradient>
+    <!-- soft light from the top-left -->
+    <radialGradient id="gloss" cx="0.25" cy="0.1" r="0.75">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <!-- letters: white fading to a very light lavender -->
+    <linearGradient id="ink" gradientUnits="userSpaceOnUse" x1="0" y1="130" x2="0" y2="375">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#E9E4FF"/>
+    </linearGradient>
+    <linearGradient id="cursor" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FDE047"/>
+      <stop offset="1" stop-color="#F59E0B"/>
+    </linearGradient>
+    <filter id="depth" x="-20%" y="-20%" width="140%" height="150%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="9"/>
+      <feOffset dy="10" result="blur"/>
+      <feFlood flood-color="#1E0B4B" flood-opacity="0.45"/>
+      <feComposite in2="blur" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="10" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <g fill="none" stroke="#FFFFFF" stroke-width="46" stroke-linecap="round" stroke-linejoin="round">
-    <!-- M -->
-    <polyline points="96,356 96,156 168,256 240,156 240,356"/>
-    <!-- F -->
-    <polyline points="406,156 314,156 314,356"/>
-    <line x1="314" y1="254" x2="386" y2="254"/>
+
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <rect width="512" height="512" rx="116" fill="url(#gloss)"/>
+  <rect x="5" y="5" width="502" height="502" rx="111" fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="4"/>
+
+  <g filter="url(#depth)" fill="none" stroke="url(#ink)" stroke-width="46" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="96,352 96,152 168,252 240,152 240,352"/>
+    <polyline points="406,152 314,152 314,352"/>
+    <line x1="314" y1="250" x2="386" y2="250"/>
   </g>
-  <!-- block cursor: "MF_" -->
-  <rect x="364" y="320" width="48" height="38" rx="8" fill="#FBBF24"/>
+
+  <rect x="364" y="316" width="48" height="38" rx="9" fill="url(#cursor)" filter="url(#glow)"/>
 </svg>

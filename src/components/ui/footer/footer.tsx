@@ -20,10 +20,10 @@ function DeveloperCredit() {
         <Image
           src={siteCredit.logoUrl}
           alt=''
-          width={20}
-          height={20}
+          width={28}
+          height={28}
           unoptimized
-          className='h-5 w-5 rounded-sm object-contain'
+          className='h-7 w-7 rounded-md object-contain'
         />
       )}
       <span className='font-semibold text-ink-foreground/85 group-hover:underline'>{siteCredit.name}</span>
