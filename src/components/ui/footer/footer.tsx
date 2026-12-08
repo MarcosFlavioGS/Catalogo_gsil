@@ -10,6 +10,42 @@ import { whatsappLink } from '@/lib/whatsapp'
 import { formatPhoneDisplay } from '@/lib/phone'
 import { siteCredit } from '@/config/site-credit'
 
+/** "Desenvolvido por <logo> <name>" — configured in src/config/site-credit.json. Links out only when a url is set. */
+function DeveloperCredit() {
+  if (!siteCredit) return null
+  const content = (
+    <>
+      {siteCredit.label && <span>{siteCredit.label}</span>}
+      {siteCredit.logoUrl && (
+        <Image
+          src={siteCredit.logoUrl}
+          alt=''
+          width={20}
+          height={20}
+          unoptimized
+          className='h-5 w-5 rounded-sm object-contain'
+        />
+      )}
+      <span className='font-semibold text-ink-foreground/85 group-hover:underline'>{siteCredit.name}</span>
+    </>
+  )
+  if (!siteCredit.url) return <p className='inline-flex items-center gap-2'>{content}</p>
+  return (
+    <a
+      href={siteCredit.url}
+      target='_blank'
+      rel='noopener'
+      className='group inline-flex items-center gap-2 rounded-md hover:text-ink-foreground'>
+      {content}
+      <ExternalLink
+        className='h-3 w-3'
+        aria-hidden='true'
+      />
+      <span className='sr-only'>(abre em nova aba)</span>
+    </a>
+  )
+}
+
 const Footer: FunctionComponent = () => {
   const settings = useSettings()
 
@@ -133,33 +169,7 @@ const Footer: FunctionComponent = () => {
           <p>
             &copy; {new Date().getFullYear()} {settings.companyName}. Todos os direitos reservados.
           </p>
-          {siteCredit && (
-            <a
-              href={siteCredit.url}
-              target='_blank'
-              rel='noopener'
-              className='group inline-flex items-center gap-2 rounded-md hover:text-ink-foreground sm:order-none'>
-              {siteCredit.label && <span>{siteCredit.label}</span>}
-              {siteCredit.logoUrl && (
-                <Image
-                  src={siteCredit.logoUrl}
-                  alt=''
-                  width={20}
-                  height={20}
-                  unoptimized
-                  className='h-5 w-5 rounded-sm object-contain'
-                />
-              )}
-              <span className='font-semibold text-ink-foreground/85 group-hover:underline'>
-                {siteCredit.name}
-              </span>
-              <ExternalLink
-                className='h-3 w-3'
-                aria-hidden='true'
-              />
-              <span className='sr-only'>(abre em nova aba)</span>
-            </a>
-          )}
+          {siteCredit && <DeveloperCredit />}
           <Link
             href='/admin'
             className='hover:text-ink-foreground hover:underline'>

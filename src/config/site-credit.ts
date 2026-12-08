@@ -7,8 +7,8 @@ export interface SiteCredit {
   /** Text before the name, e.g. "Desenvolvido por" */
   label: string
   name: string
-  /** Link opened in a new tab (must be https://) */
-  url: string
+  /** Link opened in a new tab (https://). Optional: without it the name is shown as plain text */
+  url?: string
   /** Optional logo: a path in /public ("/credit-logo.png") or an https:// URL */
   logoUrl?: string
 }
@@ -25,13 +25,13 @@ function load(): SiteCredit | null {
   const data = raw as Partial<SiteCredit> & { enabled?: boolean }
   const name = String(data.name ?? '').trim()
   const url = String(data.url ?? '').trim()
-  // Hidden when switched off or incomplete, so a half-filled file never shows a broken link
-  if (data.enabled === false || !name || !isHttpsUrl(url)) return null
+  // Hidden when switched off or without a name. A url that isn't https:// is ignored (no broken links)
+  if (data.enabled === false || !name) return null
   const logoUrl = String(data.logoUrl ?? '').trim()
   return {
     label: String(data.label ?? '').trim(),
     name,
-    url,
+    url: isHttpsUrl(url) ? url : undefined,
     logoUrl: logoUrl && (logoUrl.startsWith('/') || isHttpsUrl(logoUrl)) ? logoUrl : undefined
   }
 }
