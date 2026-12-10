@@ -158,7 +158,7 @@ export function ProductDetail({ product }: { product: Product }) {
                 : ''}
             </p>
           )}
-          {price.discountPct ? (
+          {price.discountPct && price.discountPct > 0 ? (
             <p className='inline-flex rounded-full bg-green-100 px-2.5 py-0.5 text-sm font-medium text-green-800'>
               {formatPct(price.discountPct)} de desconto nesta metragem
             </p>

@@ -8,12 +8,15 @@
 //       tubete (kg)  = tube weight typed by the admin for that largura (0 if not set)
 //       price        = (paper + tubete) × R$/kg of the active table × (1 − discount % of that metragem)
 //     The active table is the one with the highest "a partir de" quantity the customer reached, counting
-//     every size of that product in the cart. The metragem discount applies on top of any table.
+//     every size of that product in the cart. The metragem discount applies on top of any table; a negative
+//     discount is a surcharge (−10 → 10% more expensive).
 
 /** Price tables per product */
 export const MAX_TIERS = 6
 /** Highest discount accepted per metragem */
 export const MAX_LENGTH_DISCOUNT = 90
+/** Highest surcharge accepted per metragem (typed as a negative discount, e.g. −10) */
+export const MAX_LENGTH_SURCHARGE = 100
 
 export interface PriceTier {
   /** Shown to customers, e.g. "Varejo", "Atacado" */
@@ -28,7 +31,7 @@ export interface PricedProduct {
   priceTiers?: PriceTier[]
   /** Tube (tubete) weight in kg, keyed by the width option text ("70cm" → 0.14) */
   tubeWeights?: Record<string, number>
-  /** Discount in %, keyed by the length option text ("300mtrs" → 5) */
+  /** Discount in %, keyed by the length option text ("300mtrs" → 5). Negative = surcharge ("50mtrs" → -10) */
   lengthDiscounts?: Record<string, number>
 }
 
@@ -46,7 +49,7 @@ export interface UnitPrice {
   weightKg?: number
   paperKg?: number
   tubeKg?: number
-  /** Metragem discount applied, in % */
+  /** Metragem discount applied, in % (negative = surcharge) */
   discountPct?: number
 }
 
@@ -60,6 +63,14 @@ export function parseLocaleNumber(raw: string): number | null {
   else if (/^\d{1,3}(\.\d{3})+$/.test(value)) value = value.replace(/\./g, '')
   const n = Number(value)
   return Number.isFinite(n) && n >= 0 ? n : null
+}
+
+/** Like parseLocaleNumber but accepts a leading minus ("-10", "−2,5"). */
+export function parseSignedNumber(raw: string): number | null {
+  const value = String(raw ?? '').trim()
+  const negative = /^[-−–]/.test(value)
+  const n = parseLocaleNumber(negative ? value.slice(1) : value)
+  return n === null ? null : negative ? -n : n
 }
 
 const METER_UNITS = /^(m|mt|mts|mtr|mtrs|metro|metros)$/
@@ -124,7 +135,10 @@ export function tubeWeightKg(product: PricedProduct, size: string | undefined): 
 }
 
 export function lengthDiscountPct(product: PricedProduct, length: string | undefined): number {
-  return Math.min(MAX_LENGTH_DISCOUNT, byOption(product.lengthDiscounts, length))
+  return Math.max(
+    -MAX_LENGTH_SURCHARGE,
+    Math.min(MAX_LENGTH_DISCOUNT, byOption(product.lengthDiscounts, length))
+  )
 }
 
 export function sortTiers(tiers: PriceTier[] | undefined): PriceTier[] {
@@ -233,6 +247,11 @@ export function formatKg(kg: number): string {
 /** "0.05" → "5%" · "2.5" → "2,5%" */
 export function formatPct(pct: number): string {
   return `${pct.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`
+}
+
+/** Metragem adjustment for the admin: 5 → "−5%" (discount) · -10 → "+10%" (surcharge) */
+export function formatAdjustment(discountPct: number): string {
+  return `${discountPct > 0 ? '−' : '+'}${formatPct(Math.abs(discountPct))}`
 }
 
 /** Option values that appear more than once (case and spaces ignored), e.g. "100cm" typed twice. */

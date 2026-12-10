@@ -81,7 +81,8 @@ export function buildOrderMessage(
           (line.weightKg ? ` · ${formatKg(line.weightKg)} por bobina` : '') +
           (line.tubeKg ? ` (com tubete ${formatKg(line.tubeKg)})` : '')
       )
-    if (line.discountPct) out.push(`   • Desconto da metragem: ${formatPct(line.discountPct)}`)
+    if (line.discountPct && line.discountPct > 0)
+      out.push(`   • Desconto da metragem: ${formatPct(line.discountPct)}`)
     out.push(`   • Preço unitário: ${formatPrice(line.unitPrice)} · Subtotal: ${formatPrice(line.lineTotal)}`)
     out.push('')
   })

@@ -42,8 +42,13 @@ and in the WhatsApp message.
 
 ## Discount per metragem
 
-A % per metragem (max `MAX_LENGTH_DISCOUNT = 90`). Intended use: shortest metragem = 0% (base), longer
-rolls get a bigger discount. It applies on top of whichever table is active.
+A % per metragem, from `-MAX_LENGTH_SURCHARGE` (−100) to `MAX_LENGTH_DISCOUNT` (90). Intended use: shortest
+metragem = 0% (base), longer rolls get a bigger discount. It applies on top of whichever table is active.
+
+**Negative = surcharge.** `-10` makes that metragem 10% more expensive (e.g. a short roll that costs more to
+produce). Typed as `-10`, `−10` or `-10%`; parsed by `parseSignedNumber`. Surcharges are deliberately
+**not shown to the customer** as such (no badge, not in the discount list, not in the WhatsApp message): the
+price is simply higher. The admin preview and Admin → Pedidos show them as `+10%` (`formatAdjustment`).
 
 ## Parsing the option texts
 

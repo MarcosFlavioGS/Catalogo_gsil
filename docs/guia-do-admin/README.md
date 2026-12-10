@@ -39,6 +39,8 @@ Duas formas:
   e no preço. Deixe vazio se não houver tubete.
 - **Desconto por metragem:** % de desconto para cada metragem. A menor fica 0 (preço base); as maiores
   ganham desconto (ex.: 100mtrs 0%, 200mtrs 5%, 300mtrs 8%).
+  - Para deixar uma metragem **mais cara**, use número **negativo**: `-10` = 10% mais caro. O cliente vê
+    só o preço final, sem aviso de acréscimo.
 - Embaixo aparece a **prévia** com o preço de cada combinação. Confira antes de salvar.
 - Se aparecer **"Não consegui ler: …"**, alguma opção está escrita de um jeito que o site não entende.
   Corrija o texto (ex.: `100 mtrs` → `100mtrs`).

@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { formatPrice } from '@/lib/format'
+import { formatAdjustment } from '@/lib/pricing'
 import { whatsappLink } from '@/lib/whatsapp'
 import { DELIVERY_LABELS, formatAddress, type Order, type OrderStatus } from '@/lib/order-types'
 import { deleteOrder, updateOrder } from './actions'
@@ -135,7 +136,7 @@ export function OrderCard({ order }: { order: Order }) {
                     <span className='block text-muted-foreground'>
                       {[item.size, item.weight, item.length].filter(Boolean).join(' · ')}
                       {item.tierName ? ` · ${item.tierName}` : ''}
-                      {item.discountPct ? ` · −${item.discountPct}% metragem` : ''}
+                      {item.discountPct ? ` · ${formatAdjustment(item.discountPct)} metragem` : ''}
                       {` · ${item.quantity} × ${formatPrice(item.price)}`}
                     </span>
                   </span>

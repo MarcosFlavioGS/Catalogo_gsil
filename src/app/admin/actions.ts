@@ -20,10 +20,12 @@ import { parsePrice, splitOptions } from '@/lib/format'
 import { MAX_IMAGES, isAllowedImageUrl, isBlobUrl } from '@/lib/images'
 import {
   MAX_LENGTH_DISCOUNT,
+  MAX_LENGTH_SURCHARGE,
   MAX_TIERS,
   PriceTier,
   duplicateOptions,
   parseLocaleNumber,
+  parseSignedNumber,
   rollWeightKg,
   sortTiers,
   startingPrice
@@ -41,7 +43,7 @@ export interface ProductFormValues {
   priceTiers: { name: string; pricePerKg: string; minQuantity: string }[]
   /** Tubete weight in kg, as typed ("0,15"), keyed by width option */
   tubeWeights: Record<string, string>
-  /** Discount % as typed ("5"), keyed by length option */
+  /** Discount % as typed ("5"; "-10" = surcharge), keyed by length option */
   lengthDiscounts: Record<string, string>
   sizeOptions: string
   weight: string
@@ -138,10 +140,10 @@ function parse(values: ProductFormValues): ProductInput | string {
         .replace('%', '')
         .trim()
       if (!raw) continue
-      const pct = parseLocaleNumber(raw)
-      if (pct === null || pct > MAX_LENGTH_DISCOUNT)
-        return `Desconto inválido para ${length}. Use um número de 0 a ${MAX_LENGTH_DISCOUNT}, ex: 5`
-      if (pct > 0) lengthDiscounts[length] = pct
+      const pct = parseSignedNumber(raw)
+      if (pct === null || pct > MAX_LENGTH_DISCOUNT || pct < -MAX_LENGTH_SURCHARGE)
+        return `Desconto inválido para ${length}. Use de -${MAX_LENGTH_SURCHARGE} a ${MAX_LENGTH_DISCOUNT}, ex: 5 (desconto) ou -10 (10% mais caro)`
+      if (pct !== 0) lengthDiscounts[length] = pct
     }
     // Stored as the "a partir de" price, used for listing and as a fallback
     price = startingPrice({

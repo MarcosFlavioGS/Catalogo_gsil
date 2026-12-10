@@ -13,9 +13,9 @@ import {
   PriceTier,
   PricedProduct,
   formatKg,
-  formatPct,
+  formatAdjustment,
   parseLengthMeters,
-  parseLocaleNumber,
+  parseSignedNumber,
   priceWithTier,
   rollWeightKg
 } from '@/lib/pricing'
@@ -40,7 +40,7 @@ function previewTiers(rows: TierRow[]): PriceTier[] {
 function toNumbers(map: Record<string, string>): Record<string, number> {
   const out: Record<string, number> = {}
   for (const [k, v] of Object.entries(map)) {
-    const n = parseLocaleNumber(String(v).replace('%', ''))
+    const n = parseSignedNumber(String(v).replace('%', ''))
     if (n !== null) out[k] = n
   }
   return out
@@ -227,8 +227,8 @@ export function PriceTiersField({
         <div>
           <h3 className='font-semibold'>Desconto por metragem</h3>
           <p className='text-sm text-muted-foreground'>
-            A menor metragem é o preço base. Informe o desconto (%) para as metragens maiores. Ele vale para
-            todas as tabelas.
+            A menor metragem é o preço base. Informe o desconto (%) para as metragens maiores. Para deixar uma
+            metragem mais cara, use um número negativo (ex: -10 = 10% mais caro). Vale para todas as tabelas.
           </p>
         </div>
         {lengths.length === 0 ? (
@@ -238,7 +238,7 @@ export function PriceTiersField({
             <thead className='bg-muted/60 text-left'>
               <tr>
                 <th className='p-2 font-medium'>Metragem</th>
-                <th className='p-2 font-medium'>Desconto (%)</th>
+                <th className='p-2 font-medium'>Desconto (%) · negativo = acréscimo</th>
               </tr>
             </thead>
             <tbody>
@@ -326,7 +326,7 @@ export function PriceTiersField({
                         )}
                       </td>
                       <td className='p-2 tabular-nums'>
-                        {base?.discountPct ? formatPct(base.discountPct) : '—'}
+                        {base?.discountPct ? formatAdjustment(base.discountPct) : '—'}
                       </td>
                       {tiers.map((t) => {
                         const priced = priceWithTier(preview, c.options, t)
